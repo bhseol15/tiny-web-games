@@ -1,0 +1,1780 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TRAVELLER v12 — 전 관광지 맞춤형 3D 게임 · 비행 · 택시 · 호텔</title>
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <style>
+    :root {
+      --bg-app: #f8fafc;
+      --surface: #ffffff;
+      --surface-muted: #f1f5f9;
+      --border: #e2e8f0;
+      --text-main: #0f172a;
+      --text-sub: #475569;
+      --text-muted: #94a3b8;
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --success: #10b981;
+      --success-soft: #ecfdf5;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --navy: #1e293b;
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", sans-serif;
+      background: linear-gradient(160deg, #0f172a 0%, #1e293b 100%);
+      color: var(--text-main);
+      min-height: 100dvh;
+      display: flex;
+      justify-content: center;
+      align-items: stretch;
+      overflow-x: hidden;
+    }
+
+    #app {
+      width: 100%;
+      max-width: 440px;
+      min-height: 100dvh;
+      background: var(--bg-app);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      box-shadow: 0 0 50px rgba(0, 0, 0, 0.45);
+      overflow-x: hidden;
+    }
+
+    .mono { font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+
+    /* Header / HUD */
+    .app-header { background: var(--navy); color: #fff; padding: 16px 18px 14px; position: sticky; top: 0; z-index: 30; }
+    .header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .city-badge { display: flex; align-items: center; gap: 8px; }
+    .city-flag { font-size: 24px; line-height: 1; }
+    .city-title { font-size: 16px; font-weight: 700; line-height: 1.2; }
+    .city-sub { font-size: 11px; color: #94a3b8; font-weight: 500; }
+    .day-pill { background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.16); padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+    .slot-dot { width: 7px; height: 7px; border-radius: 50%; background: #38bdf8; display: inline-block; }
+    .stats-grid { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 8px; }
+    .stat-box { background: rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 8px 10px; }
+    .stat-label { font-size: 10px; color: #cbd5e1; display: flex; justify-content: space-between; margin-bottom: 4px; }
+    .stat-value { font-size: 14px; font-weight: 700; color: #fff; }
+    .stat-bar-bg { height: 4px; background: rgba(255, 255, 255, 0.15); border-radius: 999px; margin-top: 5px; overflow: hidden; }
+    .stat-bar-fill { height: 100%; border-radius: 999px; transition: width 0.35s ease; }
+
+    .main-content { flex: 1; padding: 16px; padding-bottom: 92px; overflow-y: auto; }
+    .main-content.no-nav { padding-bottom: 32px; }
+    .card { background: var(--surface); border-radius: var(--radius-lg); padding: 18px; border: 1px solid var(--border); box-shadow: var(--shadow-sm); margin-bottom: 14px; }
+    .section-title { font-size: 13px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+
+    .hero-banner {
+      background: linear-gradient(135deg, #0f172a 0%, #2563eb 52%, #0ea5e9 100%);
+      color: #fff; padding: 24px 20px 20px; border-radius: 0 0 26px 26px; margin-bottom: 16px; position: relative; overflow: hidden;
+    }
+    .hero-banner::after { content: "🎮"; position: absolute; right: -4px; bottom: -20px; font-size: 104px; opacity: 0.15; pointer-events: none; }
+    .brand-tag { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; background: rgba(255, 255, 255, 0.22); padding: 4px 10px; border-radius: 999px; margin-bottom: 10px; }
+    .hero-title { font-size: 22px; font-weight: 800; margin-bottom: 6px; letter-spacing: -0.02em; }
+    .hero-desc { font-size: 13px; color: rgba(255, 255, 255, 0.92); line-height: 1.45; }
+
+    .flow-steps { display: flex; justify-content: space-between; gap: 4px; background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 10px 8px; margin-bottom: 14px; font-size: 10.5px; font-weight: 700; color: var(--text-sub); text-align: center; }
+    .flow-step { flex: 1; padding: 4px 2px; border-radius: 8px; }
+    .flow-step.active { background: var(--primary-soft); color: var(--primary-dark); }
+    .flow-step.done { background: var(--success-soft); color: var(--success); }
+
+    .boarding-pass { background: var(--surface); border-radius: var(--radius-lg); border: 1px solid var(--border); box-shadow: var(--shadow-md); overflow: hidden; margin-bottom: 16px; position: relative; }
+    .boarding-pass.issued { border: 2.5px solid #10b981; }
+    .issued-stamp { position: absolute; top: 14px; right: 14px; background: #10b981; color: #fff; font-size: 11px; font-weight: 900; padding: 4px 10px; border-radius: 999px; }
+    .bp-top { background: var(--navy); color: #fff; padding: 16px 18px; }
+    .bp-route { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .bp-code { font-size: 26px; font-weight: 800; letter-spacing: 0.04em; }
+    .bp-city-name { font-size: 11px; color: #94a3b8; }
+    .bp-plane { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; color: #38bdf8; font-size: 14px; padding: 0 10px; }
+    .bp-line { flex: 1; height: 1px; border-top: 1px dashed rgba(255, 255, 255, 0.35); }
+    .bp-meta { display: flex; justify-content: space-between; font-size: 11px; color: #cbd5e1; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.1); }
+    .bp-divider { position: relative; height: 16px; background: var(--surface); display: flex; align-items: center; }
+    .bp-divider::before, .bp-divider::after { content: ""; position: absolute; width: 16px; height: 16px; border-radius: 50%; background: var(--bg-app); border: 1px solid var(--border); }
+    .bp-divider::before { left: -9px; }
+    .bp-divider::after { right: -9px; }
+    .bp-dashes { width: 100%; border-top: 2px dashed var(--border); margin: 0 12px; }
+    .bp-body { padding: 12px 18px 16px; }
+    .cost-row { display: flex; justify-content: space-between; align-items: center; font-size: 13px; padding: 5px 0; color: var(--text-sub); }
+    .cost-row.total { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 10px; font-weight: 700; font-size: 15px; color: var(--text-main); }
+
+    .city-list { display: grid; grid-template-columns: 1fr; gap: 8px; }
+    .city-option { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-radius: var(--radius-md); border: 2px solid var(--border); background: var(--surface); cursor: pointer; text-align: left; width: 100%; }
+    .city-option.selected { border-color: var(--primary); background: var(--primary-soft); }
+    .city-option:disabled { opacity: 0.55; cursor: not-allowed; }
+    .city-opt-left { display: flex; align-items: center; gap: 11px; }
+    .city-opt-flag { font-size: 26px; }
+    .city-opt-name { font-size: 15px; font-weight: 700; color: var(--text-main); }
+    .city-opt-tags { font-size: 11px; color: var(--text-sub); margin-top: 2px; }
+    .city-opt-right { text-align: right; }
+    .city-opt-price { font-size: 13px; font-weight: 700; color: var(--primary-dark); }
+    .cost-level { font-size: 10px; padding: 2px 6px; border-radius: 6px; background: var(--surface-muted); color: var(--text-sub); display: inline-block; margin-top: 3px; }
+    .badge-inline-3d { background: #ea580c; color: #fff; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 6px; margin-left: 4px; vertical-align: middle; }
+    .badge-inline-new { background: #10b981; color: #fff; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 6px; margin-left: 4px; vertical-align: middle; }
+
+    .spot-pick-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 12px; border-radius: 13px; border: 2px solid var(--border); background: var(--surface); cursor: pointer; width: 100%; text-align: left; }
+    .spot-pick-item.picked { border-color: var(--primary); background: var(--primary-soft); }
+    .spot-pick-item:disabled { opacity: 0.5; cursor: not-allowed; }
+    .spot-order-badge { min-width: 52px; text-align: center; font-size: 11px; font-weight: 800; padding: 4px 7px; border-radius: 8px; background: var(--surface-muted); color: var(--text-muted); }
+    .spot-pick-item.picked .spot-order-badge { background: var(--primary); color: #fff; }
+
+    .preset-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
+    .preset-btn { padding: 8px 4px; border-radius: 10px; border: 1.5px solid var(--border); background: var(--surface); font-size: 12px; font-weight: 600; color: var(--text-sub); cursor: pointer; }
+    .preset-btn.active { border-color: var(--primary); background: var(--primary); color: #fff; }
+    .slider-wrap { display: flex; align-items: center; gap: 12px; }
+    input[type="range"] { flex: 1; accent-color: var(--primary); height: 6px; cursor: pointer; }
+    .days-badge { min-width: 58px; text-align: center; font-size: 15px; font-weight: 800; color: var(--primary-dark); background: var(--primary-soft); padding: 6px 8px; border-radius: 10px; }
+    .tier-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .tier-btn { border: 1.5px solid var(--border); border-radius: 12px; background: var(--surface); padding: 10px 6px; cursor: pointer; text-align: center; }
+    .tier-btn.active { border-color: var(--primary); background: var(--primary-soft); }
+    .tier-name { font-size: 12px; font-weight: 700; color: var(--text-main); }
+    .tier-amount { font-size: 11px; color: var(--primary-dark); font-weight: 600; margin-top: 3px; }
+
+    .btn-primary { width: 100%; padding: 15px; border: none; border-radius: 14px; background: var(--primary); color: #fff; font-size: 16px; font-weight: 700; cursor: pointer; box-shadow: 0 6px 16px rgba(37, 99, 235, 0.28); }
+    .btn-primary:disabled { background: #94a3b8; box-shadow: none; cursor: not-allowed; }
+    .btn-primary.green { background: #10b981; }
+    .btn-secondary { width: 100%; padding: 12px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text-main); font-size: 14px; font-weight: 600; cursor: pointer; }
+
+    .location-banner { background: linear-gradient(135deg, #1e293b 0%, #334155 100%); color: #fff; border-radius: var(--radius-md); padding: 13px 15px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .itinerary-progress { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 12px; }
+    .day-chip { flex-shrink: 0; padding: 6px 10px; border-radius: 10px; font-size: 11px; font-weight: 700; background: var(--surface); border: 1.5px solid var(--border); color: var(--text-muted); }
+    .day-chip.current { border-color: var(--primary); background: var(--primary-soft); color: var(--primary-dark); }
+    .day-chip.done { border-color: #a7f3d0; background: var(--success-soft); color: #047857; }
+
+    .action-card { background: var(--surface); border: 1.5px solid var(--border); border-radius: var(--radius-md); padding: 14px; margin-bottom: 10px; cursor: pointer; display: block; width: 100%; text-align: left; }
+    .action-card.featured-3d { border: 2px solid #f97316; background: linear-gradient(135deg, #ffffff 0%, #fff7ed 100%); }
+    .action-card.locked-spot { opacity: 0.62; background: #f8fafc; border-style: dashed; cursor: not-allowed; }
+    .action-card:disabled { opacity: 0.58; cursor: not-allowed; }
+    .action-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
+    .action-title-wrap { display: flex; align-items: center; gap: 8px; }
+    .action-icon { font-size: 20px; width: 34px; height: 34px; border-radius: 10px; background: var(--surface-muted); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .action-name { font-size: 14px; font-weight: 700; color: var(--text-main); }
+    .action-desc { font-size: 12px; color: var(--text-sub); line-height: 1.4; margin-bottom: 10px; }
+    .tag-pill { font-size: 10px; font-weight: 700; padding: 3px 7px; border-radius: 6px; white-space: nowrap; }
+    .tag-3d { background: #ea580c; color: #fff; }
+    .tag-done { background: #d1fae5; color: #047857; }
+    .tag-lock { background: #e2e8f0; color: #475569; }
+    .action-effects { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11px; font-weight: 600; }
+    .eff-pill { padding: 3px 8px; border-radius: 6px; background: var(--surface-muted); color: var(--text-sub); }
+    .eff-cost { color: #b91c1c; background: #fef2f2; }
+    .eff-free { color: #047857; background: #ecfdf5; }
+    .eff-stam-down { color: #b45309; background: #fffbeb; }
+    .eff-stam-up { color: #047857; background: #ecfdf5; }
+    .eff-sat { color: #1d4ed8; background: #eff6ff; }
+
+    .bottom-nav { position: fixed; bottom: 0; width: 100%; max-width: 440px; background: var(--surface); border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(3, 1fr); padding: 8px 6px calc(8px + env(safe-area-inset-bottom)); z-index: 30; }
+    .nav-btn { border: none; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 600; color: var(--text-muted); cursor: pointer; padding: 4px; }
+    .nav-btn.active { color: var(--primary); }
+    .nav-icon { font-size: 19px; line-height: 1; }
+
+    .toast-area { position: fixed; top: 108px; left: 50%; transform: translateX(-50%); width: calc(100% - 32px); max-width: 408px; z-index: 200; pointer-events: none; }
+    .toast { background: rgba(15, 23, 42, 0.94); color: #fff; padding: 12px 14px; border-radius: 12px; font-size: 13px; line-height: 1.4; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25); }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.68); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; padding: 18px; z-index: 100; }
+    .modal-card { width: 100%; max-width: 400px; background: var(--surface); border-radius: 22px; padding: 20px; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3); max-height: 88dvh; overflow-y: auto; }
+    .modal-badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px; margin-bottom: 10px; }
+    .modal-title { font-size: 18px; font-weight: 800; margin-bottom: 6px; }
+    .modal-desc { font-size: 13px; color: var(--text-sub); line-height: 1.5; margin-bottom: 16px; }
+    .choice-btn { width: 100%; text-align: left; padding: 13px 14px; border-radius: 13px; border: 1.5px solid var(--border); background: var(--surface); margin-bottom: 8px; cursor: pointer; }
+    .choice-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .choice-title { font-size: 14px; font-weight: 700; color: var(--text-main); margin-bottom: 3px; }
+    .choice-sub { font-size: 12px; color: var(--text-sub); }
+
+    .stamps-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+    .stamp { border: 2px dashed #3b82f6; color: #1d4ed8; background: #eff6ff; padding: 6px 11px; border-radius: 10px; font-size: 12px; font-weight: 800; transform: rotate(-2deg); }
+    .log-item { padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+    .log-meta { font-size: 11px; color: var(--text-muted); font-weight: 600; margin-bottom: 2px; }
+    .grade-circle { width: 84px; height: 84px; border-radius: 50%; margin: 0 auto 12px; display: flex; align-items: center; justify-content: center; font-size: 40px; font-weight: 900; color: #fff; }
+    .grade-S { background: linear-gradient(135deg, #f59e0b, #ea580c); }
+    .grade-A { background: linear-gradient(135deg, #2563eb, #0ea5e9); }
+    .grade-B { background: linear-gradient(135deg, #10b981, #059669); }
+    .grade-C { background: linear-gradient(135deg, #64748b, #475569); }
+    .report-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
+    .report-stat { background: var(--surface-muted); border-radius: 12px; padding: 12px; text-align: center; }
+    .report-stat-label { font-size: 11px; color: var(--text-sub); margin-bottom: 4px; }
+    .report-stat-val { font-size: 16px; font-weight: 800; color: var(--text-main); }
+
+    /* =========================================================
+       3D OVERLAYS
+       ========================================================= */
+    .overlay3d { position: fixed; inset: 0; z-index: 120; background: #0f172a; display: none; justify-content: center; align-items: stretch; }
+    .overlay3d.active { display: flex; }
+    #flight3d-overlay { z-index: 125; }
+    #taxi3d-overlay { z-index: 130; }
+    #hotel3d-overlay { z-index: 135; }
+
+    .world3d-shell { width: 100%; max-width: 440px; height: 100dvh; position: relative; overflow: hidden; background: #7dd3fc; user-select: none; touch-action: none; }
+    .canvas3d-wrap { position: absolute; inset: 0; }
+    .canvas3d-wrap canvas { width: 100% !important; height: 100% !important; display: block; }
+
+    .hud3d-top { position: absolute; top: 0; left: 0; right: 0; padding: 12px 12px 0; pointer-events: none; z-index: 10; }
+    .hud3d-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .hud3d-title { background: rgba(15, 23, 42, 0.85); color: #fff; padding: 7px 12px; border-radius: 999px; font-size: 12px; font-weight: 800; border: 2px solid #fff; box-shadow: 0 3px 0 #0f172a; pointer-events: auto; }
+    .hud3d-exit { background: #ef4444; color: #fff; border: 2px solid #0f172a; border-radius: 999px; padding: 7px 12px; font-size: 12px; font-weight: 800; cursor: pointer; pointer-events: auto; box-shadow: 0 3px 0 #0f172a; }
+    .mission-panel { background: rgba(255, 255, 255, 0.93); border: 2.5px solid #0f172a; border-radius: 14px; padding: 9px 12px; box-shadow: 0 4px 0 #0f172a; pointer-events: auto; }
+    .mission-header { font-size: 11px; font-weight: 900; color: #ea580c; display: flex; justify-content: space-between; margin-bottom: 5px; }
+    .mission-item { font-size: 11px; font-weight: 700; color: #1e293b; display: flex; align-items: center; gap: 5px; padding: 1.5px 0; }
+    .mission-item.done { color: #10b981; text-decoration: line-through; }
+
+    .stamp3d { position: absolute; top: 34%; left: 50%; transform: translate(-50%, -50%) rotate(-5deg) scale(0.8); z-index: 25; padding: 10px 22px; border-radius: 12px; border: 4px solid #0f172a; font-size: 20px; font-weight: 900; box-shadow: 0 6px 0 #0f172a; opacity: 0; pointer-events: none; transition: all 0.22s ease; white-space: nowrap; }
+    .stamp3d.show { opacity: 1; transform: translate(-50%, -50%) rotate(-4deg) scale(1); }
+    .stamp3d.right { background: #22c55e; color: #fff; }
+    .stamp3d.wrong { background: #ef4444; color: #fff; }
+
+    .sub3d-box { position: absolute; bottom: 184px; left: 50%; transform: translateX(-50%); width: calc(100% - 32px); text-align: center; z-index: 18; pointer-events: none; }
+    .sub3d-pill { display: inline-block; background: rgba(15, 23, 42, 0.9); color: #fef08a; border: 2.5px solid #0f172a; padding: 8px 14px; border-radius: 12px; font-size: 13px; font-weight: 800; line-height: 1.35; box-shadow: 0 4px 0 rgba(0,0,0,0.45); }
+
+    .belt-indicator { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 900; background: #ef4444; color: #fff; border: 1.5px solid #fff; }
+    .belt-indicator.fastened { background: #10b981; }
+    .scanner-flash { position: absolute; inset: 0; background: rgba(34, 197, 94, 0.35); opacity: 0; pointer-events: none; z-index: 35; transition: opacity 0.3s ease; }
+    .scanner-flash.active { opacity: 1; transition: none; }
+
+    .elevator-panel { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); width: 90%; max-width: 340px; background: rgba(15, 23, 42, 0.94); border: 3px solid #facc15; border-radius: 18px; padding: 14px; z-index: 30; box-shadow: 0 10px 28px rgba(0,0,0,0.5); text-align: center; }
+    .elev-display { background: #020617; color: #facc15; font-size: 22px; font-weight: 900; padding: 6px; border-radius: 10px; margin-bottom: 10px; border: 1.5px solid #334155; }
+    .elev-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .elev-btn { padding: 12px 4px; border-radius: 12px; border: 2px solid #475569; background: #1e293b; color: #fff; font-size: 14px; font-weight: 900; cursor: pointer; }
+    .elev-btn.target { border-color: #facc15; background: #facc15; color: #0f172a; }
+    .elev-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .sleep-curtain { position: absolute; inset: 0; background: #020617; opacity: 0; pointer-events: none; z-index: 38; transition: opacity 0.8s ease; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fef08a; font-size: 21px; font-weight: 900; text-align: center; padding: 20px; gap: 14px; }
+    .sleep-curtain.sleeping { opacity: 0.96; pointer-events: auto; }
+
+    #fp-hand { position: absolute; right: 12px; bottom: 92px; width: 145px; height: 145px; z-index: 12; pointer-events: none; }
+    .flash3d { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 40; transition: opacity 0.25s ease; }
+    .flash3d.flash { opacity: 0.92; transition: none; }
+
+    .hud3d-controls { position: absolute; bottom: 18px; left: 14px; right: 14px; display: flex; justify-content: space-between; align-items: flex-end; z-index: 20; pointer-events: none; }
+    .joystick-zone { width: 112px; height: 112px; border-radius: 50%; background: rgba(15, 23, 42, 0.35); border: 3px solid rgba(255, 255, 255, 0.75); position: relative; pointer-events: auto; touch-action: none; }
+    .joystick-knob { width: 46px; height: 46px; border-radius: 50%; background: #ffffff; border: 3px solid #0f172a; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); box-shadow: 0 3px 0 #0f172a; }
+
+    .action3d-stack { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: auto; }
+    .btn-interact3d { background: #facc15; color: #0f172a; border: 3px solid #0f172a; border-radius: 16px; padding: 12px 16px; font-size: 13.5px; font-weight: 900; box-shadow: 0 4px 0 #0f172a; cursor: pointer; min-width: 148px; text-align: center; }
+    .btn-interact3d.finish { background: #22c55e; color: #fff; }
+    .btn-interact3d:disabled { opacity: 0.45; background: #cbd5e1; cursor: default; }
+
+    .controls-hint { position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%); font-size: 10px; color: rgba(255,255,255,0.88); text-shadow: 0 1px 3px rgba(0,0,0,0.85); z-index: 15; pointer-events: none; white-space: nowrap; }
+    .crosshair3d { position: absolute; top: 50%; left: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border: 2px solid rgba(255,255,255,0.9); border-radius: 50%; pointer-events: none; z-index: 8; }
+
+    .flight-telemetry { background: rgba(15, 23, 42, 0.88); color: #fff; border: 2px solid rgba(255, 255, 255, 0.28); border-radius: 14px; padding: 10px 12px; pointer-events: auto; }
+    .flight-route-row { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 800; margin-bottom: 6px; }
+    .flight-prog-bar { height: 7px; background: rgba(255,255,255,0.2); border-radius: 999px; overflow: hidden; margin-bottom: 6px; }
+    .flight-prog-fill { height: 100%; background: linear-gradient(90deg, #38bdf8, #facc15); width: 0%; transition: width 0.25s linear; }
+    .flight-metrics { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: #cbd5e1; font-weight: 600; }
+
+    .flight-controls-panel { position: absolute; bottom: 20px; left: 14px; right: 14px; z-index: 22; display: flex; flex-direction: column; gap: 8px; }
+    .btn-flight-main { width: 100%; background: #facc15; color: #0f172a; border: 3px solid #0f172a; border-radius: 15px; padding: 13px 16px; font-size: 14.5px; font-weight: 900; cursor: pointer; box-shadow: 0 4px 0 #0f172a; }
+    .btn-flight-main.green { background: #22c55e; color: #fff; }
+    .btn-flight-main.blue { background: #3b82f6; color: #fff; }
+    .btn-flight-main.orange { background: #f97316; color: #fff; }
+    .btn-flight-main.red { background: #ef4444; color: #fff; }
+    .meal-chooser { background: rgba(255,255,255,0.96); border: 3px solid #0f172a; border-radius: 16px; padding: 12px; box-shadow: 0 6px 0 #0f172a; }
+    .meal-btn { width: 100%; text-align: left; background: #f8fafc; border: 2px solid #cbd5e1; border-radius: 11px; padding: 9px 11px; margin-top: 6px; cursor: pointer; font-size: 12.5px; font-weight: 700; display: flex; justify-content: space-between; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="toast-root" class="toast-area"></div>
+  <div id="modal-root"></div>
+
+  <!-- 1. 3D FLIGHT OVERLAY -->
+  <div id="flight3d-overlay" class="overlay3d">
+    <div class="world3d-shell" id="flight3d-shell" style="background:#0ea5e9;">
+      <div id="flight3d-canvas-wrap" class="canvas3d-wrap"></div>
+      <div id="scanner-flash" class="scanner-flash"></div>
+      <div class="hud3d-top">
+        <div class="hud3d-bar">
+          <div class="hud3d-title" id="flight-hud-title">🎫 GATE 12 티켓 스캔</div>
+          <button class="hud3d-exit" style="background:#334155;" onclick="finishFlight3D(true)">바로 도착 ⏭</button>
+        </div>
+        <div class="flight-telemetry">
+          <div class="flight-route-row">
+            <span id="flight-from-code">ICN 서울</span>
+            <span style="color:#38bdf8;">✈ ─────────</span>
+            <span id="flight-to-code">TYO 도쿄</span>
+          </div>
+          <div class="flight-prog-bar"><div class="flight-prog-fill" id="flight-prog-fill"></div></div>
+          <div class="flight-metrics mono">
+            <span id="flight-belt-badge" class="belt-indicator">🔓 벨트 해제</span>
+            <span id="flight-alt-label">고도 0 ft</span>
+            <span id="flight-spd-label">0 km/h</span>
+          </div>
+        </div>
+      </div>
+      <div id="flight-stamp-banner" class="stamp3d">탑승 완료! ✈️</div>
+      <div id="flight-sub-box" class="sub3d-box" style="bottom: 194px;"></div>
+      <div class="hud3d-controls" id="flight-walk-controls" style="display:none;">
+        <div class="joystick-zone" id="flight-joy-zone"><div class="joystick-knob" id="flight-joy-knob"></div></div>
+        <div class="action3d-stack">
+          <button class="btn-interact3d" id="btn-flight-walk-act" onclick="triggerFlightWalkAction()" disabled>게이트로 걸어가세요</button>
+        </div>
+      </div>
+      <div class="flight-controls-panel" id="flight-controls-panel" style="display:none;"></div>
+      <div class="controls-hint" id="flight-hint">조이스틱/WASD로 걸어가 티켓을 스캔하고 탑승교를 지나 12A 좌석에 앉으세요</div>
+    </div>
+  </div>
+
+  <!-- 2. 3D TAXI OVERLAY -->
+  <div id="taxi3d-overlay" class="overlay3d">
+    <div class="world3d-shell" id="taxi3d-shell" style="background:#38bdf8;">
+      <div id="taxi3d-canvas-wrap" class="canvas3d-wrap"></div>
+      <div class="hud3d-top">
+        <div class="hud3d-bar">
+          <div class="hud3d-title" id="taxi-hud-title">🚕 현지 택시 이동 중</div>
+          <button class="hud3d-exit" style="background:#334155;" onclick="finishTaxi3D(true)">바로 도착 ⏭</button>
+        </div>
+        <div class="flight-telemetry">
+          <div class="flight-route-row">
+            <span id="taxi-from-label">🛬 공항</span>
+            <span style="color:#facc15;">🚕 ─────▶</span>
+            <span id="taxi-to-label">🏨 호텔</span>
+          </div>
+          <div class="flight-prog-bar"><div class="flight-prog-fill" id="taxi-prog-fill" style="background:linear-gradient(90deg,#facc15,#f97316);"></div></div>
+          <div class="flight-metrics mono">
+            <span id="taxi-status-label">주행 중</span>
+            <span id="taxi-meter-label">요금 ₩4,800</span>
+          </div>
+        </div>
+      </div>
+      <div id="taxi-stamp-banner" class="stamp3d">목적지 도착! 🚕</div>
+      <div id="taxi-sub-box" class="sub3d-box" style="bottom: 120px;"></div>
+      <div class="flight-controls-panel" id="taxi-controls-panel"></div>
+      <div class="controls-hint">화면을 드래그해 택시 창밖 도시 풍경을 둘러보세요</div>
+    </div>
+  </div>
+
+  <!-- 3. 3D HOTEL OVERLAY -->
+  <div id="hotel3d-overlay" class="overlay3d">
+    <div class="world3d-shell" id="hotel3d-shell" style="background:#1e293b;">
+      <div id="hotel3d-canvas-wrap" class="canvas3d-wrap"></div>
+      <div id="hotel-sleep-curtain" class="sleep-curtain">
+        <div id="sleep-title">🌙 푹신한 침대에서 꿀잠 중...</div>
+        <div style="font-size:13px; color:#94a3b8; font-weight:600;">체력이 완전히 회복되었습니다!</div>
+        <button id="btn-wake-up" class="btn-flight-main green" style="max-width:280px; display:none;" onclick="finishHotel3D(false)">☀️ 기상하고 다음 관광지로 출발!</button>
+      </div>
+      <div class="crosshair3d"></div>
+      <div class="hud3d-top">
+        <div class="hud3d-bar">
+          <div class="hud3d-title" id="hotel-hud-title">🏨 1F 호텔 로비</div>
+          <button class="hud3d-exit" style="background:#334155;" onclick="finishHotel3D(true)">바로 기상 ⏭</button>
+        </div>
+        <div class="mission-panel">
+          <div class="mission-header">
+            <span id="hotel-mission-title">호텔 체크인 & 휴식</span>
+            <span id="hotel-mission-prog" class="mono">0 / 6</span>
+          </div>
+          <div class="mission-item" id="hm-1"></div>
+          <div class="mission-item" id="hm-2"></div>
+          <div class="mission-item" id="hm-3"></div>
+          <div class="mission-item" id="hm-4"></div>
+          <div class="mission-item" id="hm-5"></div>
+          <div class="mission-item" id="hm-6"></div>
+        </div>
+      </div>
+      <div id="hotel-stamp" class="stamp3d">완료! ✨</div>
+      <div id="hotel-sub-box" class="sub3d-box"></div>
+
+      <div id="elevator-panel" class="elevator-panel" style="display:none;">
+        <div style="font-size:11px; color:#94a3b8; font-weight:700; margin-bottom:6px;">내 객실은 5층 (502호)입니다</div>
+        <div id="elev-display" class="elev-display mono">1F</div>
+        <div class="elev-grid">
+          <button class="elev-btn" onclick="pressElevatorFloor(1)">1F</button>
+          <button class="elev-btn" onclick="pressElevatorFloor(3)">3F</button>
+          <button class="elev-btn target" onclick="pressElevatorFloor(5)">5F ★</button>
+          <button class="elev-btn" onclick="pressElevatorFloor(7)">7F</button>
+        </div>
+      </div>
+
+      <div class="hud3d-controls" id="hotel-walk-controls">
+        <div class="joystick-zone" id="hotel-joy-zone"><div class="joystick-knob" id="hotel-joy-knob"></div></div>
+        <div class="action3d-stack">
+          <button class="btn-interact3d" id="btn-hotel-act" onclick="triggerHotel3DInteract()" disabled>프론트 데스크로 가세요</button>
+        </div>
+      </div>
+      <div class="controls-hint">조이스틱/WASD로 이동 · 드래그로 둘러보기</div>
+    </div>
+  </div>
+
+  <!-- 4. ALL-24-SPOTS 3D MINI-GAME OVERLAY (v12!) -->
+  <div id="world3d-overlay" class="overlay3d">
+    <div class="world3d-shell" id="world3d-shell">
+      <div id="world3d-canvas-wrap" class="canvas3d-wrap"></div>
+      <div class="crosshair3d"></div>
+      <div id="flash3d" class="flash3d"></div>
+      <div class="hud3d-top">
+        <div class="hud3d-bar">
+          <div class="hud3d-title" id="hud3d-title">🎮 3D 관광지 체험</div>
+          <button class="hud3d-exit" onclick="exitWorld3D(false)">나가기</button>
+        </div>
+        <div class="mission-panel">
+          <div class="mission-header">
+            <span id="mission-course-label">3D 체험 미션</span>
+            <span id="mission-progress" class="mono">0 / 4</span>
+          </div>
+          <div class="mission-item" id="m-1"></div>
+          <div class="mission-item" id="m-2"></div>
+          <div class="mission-item" id="m-3"></div>
+          <div class="mission-item" id="m-4"></div>
+        </div>
+      </div>
+      <div id="stamp3d-banner" class="stamp3d">RIGHT WAY!</div>
+      <div id="sub3d-box" class="sub3d-box"></div>
+      <div id="fp-hand"></div>
+      <div class="hud3d-controls">
+        <div class="joystick-zone" id="joystick-zone"><div class="joystick-knob" id="joystick-knob"></div></div>
+        <div class="action3d-stack">
+          <button class="btn-interact3d" id="btn-interact" onclick="trigger3DInteract()" disabled>가까이 이동하세요</button>
+        </div>
+      </div>
+      <div class="controls-hint">좌측 조이스틱/WASD 이동 · 화면 드래그 시점 회전</div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // 0. WEB AUDIO SOUND SYNTH
+    // =========================================================
+    const SFX = {
+      ctx: null,
+      init() {
+        try {
+          if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) this.ctx = new AC(); }
+          if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+        } catch (e) {}
+      },
+      tone(freq, dur, type = 'sine', vol = 0.14, delay = 0) {
+        try {
+          this.init(); if (!this.ctx) return;
+          const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+          osc.type = type; osc.frequency.setValueAtTime(freq, this.ctx.currentTime + delay);
+          gain.gain.setValueAtTime(vol, this.ctx.currentTime + delay);
+          gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + delay + dur);
+          osc.connect(gain); gain.connect(this.ctx.destination);
+          osc.start(this.ctx.currentTime + delay); osc.stop(this.ctx.currentTime + delay + dur);
+        } catch (e) {}
+      },
+      scan() { this.tone(1800, 0.08, 'square', 0.12, 0); this.tone(2400, 0.14, 'square', 0.12, 0.09); },
+      coin() { this.tone(987, 0.1, 'triangle', 0.15, 0); this.tone(1318, 0.22, 'triangle', 0.15, 0.09); },
+      eat() { this.tone(320, 0.08, 'square', 0.08, 0); this.tone(460, 0.1, 'triangle', 0.1, 0.1); },
+      sip() { this.tone(420, 0.12, 'sine', 0.12, 0); this.tone(580, 0.14, 'sine', 0.1, 0.1); },
+      right() { this.tone(523, 0.12, 'triangle', 0.16, 0); this.tone(659, 0.12, 'triangle', 0.16, 0.1); this.tone(784, 0.25, 'triangle', 0.18, 0.2); },
+      wrong() { this.tone(200, 0.18, 'sawtooth', 0.14, 0); this.tone(150, 0.28, 'sawtooth', 0.14, 0.16); },
+      shutter() { this.tone(1200, 0.04, 'square', 0.12, 0); this.tone(600, 0.07, 'triangle', 0.1, 0.05); },
+      chime() { this.tone(659, 0.28, 'sine', 0.15, 0); this.tone(523, 0.42, 'sine', 0.15, 0.22); },
+      buckle() { this.tone(900, 0.04, 'square', 0.14, 0); this.tone(1450, 0.07, 'triangle', 0.14, 0.05); },
+      tableFold() { this.tone(300, 0.08, 'triangle', 0.14, 0); this.tone(440, 0.09, 'triangle', 0.12, 0.07); },
+      horn() { this.tone(390, 0.12, 'sawtooth', 0.08, 0); this.tone(490, 0.12, 'sawtooth', 0.08, 0.14); },
+      splash() { this.tone(260, 0.15, 'sine', 0.14, 0); this.tone(380, 0.22, 'sine', 0.1, 0.12); },
+      lullaby() { this.tone(523, 0.4, 'sine', 0.11, 0); this.tone(440, 0.4, 'sine', 0.11, 0.35); this.tone(392, 0.6, 'sine', 0.1, 0.7); },
+      takeoff() { this.tone(80, 1.1, 'sawtooth', 0.06, 0); this.tone(155, 0.8, 'sawtooth', 0.05, 0.45); }
+    };
+
+    // =========================================================
+    // 1. DATA — ALL 24 SPOTS HAVE CUSTOM 3D MINI-GAMES!
+    // =========================================================
+    const INFLIGHT_MEALS = [
+      { id: 'bibimbap', icon: '🍚', name: '한식 산채 비빔밥 & 미역국', stam: 18, sat: 12, drinkName: '보리차', drinkCol: 0xd97706, sub: '체력 +18 · 만족도 +12' },
+      { id: 'pasta', icon: '🍝', name: '크림 치킨 파스타 & 마늘빵', stam: 15, sat: 15, drinkName: '화이트 와인', drinkCol: 0xfef08a, sub: '체력 +15 · 만족도 +15' },
+      { id: 'sandwich', icon: '🥪', name: '클럽 샌드위치 & 감귤 주스', stam: 16, sat: 11, drinkName: '제주 감귤 주스', drinkCol: 0xf97316, sub: '체력 +16 · 만족도 +11' }
+    ];
+
+    // 7 Specialized 3D Game Templates: 'onsen', 'street', 'climb', 'dining', 'boat', 'museum', 'healing'
+    const CITIES = {
+      tokyo: {
+        id: 'tokyo', code: 'TYO', name: '도쿄', country: '일본', flag: '🇯🇵',
+        flightFromICN: 320000, taxiFare: 28000, taxiColor: 0x1e293b, taxiSky: 0x93c5fd,
+        costLabel: '물가 보통', vibe: '전 코스 3D! 온천·전망대·라멘·오마카세',
+        lodging: [
+          { name: '신주쿠 스탠다드 호텔', cost: 85000, stam: 45, sat: 6, desc: '1F 로비·엘리베이터·502호 3D 객실' },
+          { name: '시부야 시티뷰 호텔', cost: 145000, stam: 65, sat: 10, desc: '1F 로비·엘리베이터·502호 3D 객실' },
+          { name: '도쿄타워 5성급 스위트', cost: 320000, stam: 90, sat: 18, desc: '최고급 3D 호텔 스위트룸' }
+        ],
+        actions: [
+          { id: 'tyo_3d_onsen', is3D: true, theme3D: 'onsen', sky: 0xbae6fd, floorCol: 0x92400e, accentCol: 0x0284c7, icon: '♨️', name: '일본 전통 노천 온천 3D', tagLabel: '3D 온천', desc: '타투 확인 → 샤워 → 수건 매너 입욕 → 병우유 마시기!', cost: 24000, stam: +30, sat: 38,
+            missions: ['1. 입구 카운터에서 수건 받기', '2. 샤워 구역에서 몸 먼저 씻기', '3. 노천 온천탕에 입욕해 힐링', '4. 자판기에서 시원한 병우유 마시기'],
+            btnLabels: ['🧺 수건 받기', '🚿 몸 먼저 씻기', '♨️ 노천탕 입욕하기', '🥛 병우유 마시기'] },
+          { id: 'tyo_3d_asakusa', is3D: true, theme3D: 'street', sky: 0xfecdd3, floorCol: 0xd6d3d1, accentCol: 0xdc2626, icon: '🍡', name: '아사쿠사 당고 골목 3D', tagLabel: '3D 골목', desc: '삼색 당고 주문, 벤치 매너 식사, 카미나리몬 인증샷!', cost: 15000, stam: -14, sat: 34,
+            missions: ['1. 노점에서 삼색 당고 주문하기', '2. 벤치에 앉아서 깔끔하게 먹기', '3. 꼬치통에 꽂아 버리기', '4. 카미나리몬 대등불 인증샷'],
+            btnLabels: ['🍡 삼색 당고 주문', '🪑 벤치에서 먹기', '🗑️ 꼬치 버리기', '📸 카미나리몬 촬영'] },
+          { id: 'tyo_shibuya', is3D: true, theme3D: 'climb', sky: 0x0f172a, floorCol: 0x334155, accentCol: 0x38bdf8, icon: '🌃', name: '시부야 스카이 전망대 3D', tagLabel: '3D 전망대', desc: '360도 유리 데크를 걸으며 도쿄 야경 감상 & 망원경 체험!', cost: 32000, stam: -15, sat: 28,
+            missions: ['1. 스카이 데크 입구 통과하기', '2. 동쪽 망원경으로 도쿄타워 보기', '3. 유리 난간 전망대에서 야경 감상', '4. 옥상 포토존 인증샷 찍기'],
+            btnLabels: ['🎫 데크 입장', '🔭 도쿄타워 보기', '🌃 360도 야경 감상', '📸 옥상 인증샷'] },
+          { id: 'tyo_ramen', is3D: true, theme3D: 'dining', sky: 0x1e293b, floorCol: 0x78350f, accentCol: 0xf97316, icon: '🍜', name: '신주쿠 로컬 라멘 3D', tagLabel: '3D 미식', desc: '라멘집 자판기 식권 구매 → 바 좌석 착석 → 진한 돈코츠 라멘 먹기!', cost: 28000, stam: 10, sat: 24,
+            missions: ['1. 입구 식권 자판기에서 라멘 주문', '2. 다찌(바) 좌석에 앉기', '3. 따끈한 돈코츠 라멘 완식하기', '4. 시원한 생맥주 한 잔 마시기'],
+            btnLabels: ['🎫 라멘 식권 구매', '💺 바 좌석 착석', '🍜 돈코츠 라멘 먹기', '🍺 생맥주 마시기'] },
+          { id: 'tyo_omakase', is3D: true, theme3D: 'dining', sky: 0x0f172a, floorCol: 0x451a03, accentCol: 0xeab308, icon: '🍣', name: '긴자 스시 오마카세 3D', tagLabel: '3D 미식', desc: '편백나무 카운터에서 셰프가 쥐어주는 제철 스시 코스 체험!', cost: 165000, stam: 12, sat: 36,
+            missions: ['1. 히노끼 카운터 좌석에 앉기', '2. 제철 참치 대뱃살 스시 맛보기', '3. 우니(성게알) & 계란말이 먹기', '4. 따뜻한 말차로 코스 마무리'],
+            btnLabels: ['💺 카운터 착석', '🍣 참치 스시 먹기', '🍱 우니 스시 먹기', '🍵 말차 마시기'] },
+          { id: 'tyo_yoyogi', is3D: true, theme3D: 'healing', sky: 0xbae6fd, floorCol: 0x4ade80, accentCol: 0x15803d, icon: '🌳', name: '요요기 공원 & 메이지 신궁 3D', tagLabel: '3D 힐링', desc: '울창한 도심 숲길과 거대한 토리이를 걸으며 힐링 산책!', cost: 0, stam: 18, sat: 22,
+            missions: ['1. 거대한 나무 토리이 통과하기', '2. 약수터에서 손 씻기(테미즈야)', '3. 숲길 벤치에서 피톤치드 휴식', '4. 신궁 앞에서 소원 빌기'],
+            btnLabels: ['⛩️ 토리이 통과', '💧 손 씻기', '🪑 숲길 휴식', '🙏 소원 빌기'] }
+        ]
+      },
+      jeju: {
+        id: 'jeju', code: 'CJU', name: '제주도', country: '대한민국', flag: '🍊',
+        flightFromICN: 135000, taxiFare: 14000, taxiColor: 0xf97316, taxiSky: 0x7dd3fc,
+        costLabel: '국내 물가', vibe: '전 코스 3D! 시장·일출봉·흑돼지·우도',
+        lodging: [
+          { name: '제주시 감성 스테이', cost: 55000, stam: 45, sat: 6, desc: '1F 로비·엘리베이터·502호 3D 객실' },
+          { name: '애월 오션뷰 부티크 호텔', cost: 145000, stam: 65, sat: 12, desc: '1F 로비·엘리베이터·502호 3D 객실' },
+          { name: '중문 5성급 풀빌라', cost: 340000, stam: 90, sat: 18, desc: '최고급 3D 스위트룸' }
+        ],
+        actions: [
+          { id: 'cju_3d_market', is3D: true, theme3D: 'street', sky: 0x7dd3fc, floorCol: 0xd6d3d1, accentCol: 0xf97316, icon: '🍢', name: '동문시장 먹자골목 3D', tagLabel: '3D 골목', desc: '흑돼지 꼬치 주문, 벤치 매너 식사, 돌하르방 인증샷!', cost: 12000, stam: -14, sat: 32,
+            missions: ['1. 노점에서 흑돼지 꼬치 주문하기', '2. 벤치에 앉아서 깔끔하게 먹기', '3. 꼬치 수거함에 버리기', '4. 돌하르방 포토존 인증샷 찍기'],
+            btnLabels: ['🍢 흑돼지 꼬치 주문', '🪑 벤치에서 먹기', '🗑️ 꼬치 버리기', '📸 돌하르방 촬영'] },
+          { id: 'cju_seongsan', is3D: true, theme3D: 'climb', sky: 0x38bdf8, floorCol: 0x16a34a, accentCol: 0xf59e0b, icon: '🌋', name: '성산일출봉 트레킹 3D', tagLabel: '3D 트레킹', desc: '나무 데크 계단을 올라 분화구 정상에서 제주 바다를 내려다보세요!', cost: 5000, stam: -20, sat: 30,
+            missions: ['1. 매표소 통과해 등산로 진입', '2. 중간 전망대에서 바닷바람 맞기', '3. 정상 분화구 표지석 도착', '4. 제주 바다 파노라마 인증샷'],
+            btnLabels: ['🥾 등산로 출발', '🌊 중간 전망대 휴식', '🚩 정상 도착!', '📸 정상 인증샷'] },
+          { id: 'cju_blackpork', is3D: true, theme3D: 'dining', sky: 0x1e293b, floorCol: 0x78350f, accentCol: 0xdc2626, icon: '🥓', name: '제주 흑돼지 숯불구이 3D', tagLabel: '3D 미식', desc: '지글지글 숯불 화로에 두툼한 흑돼지 오겹살을 구워 먹는 3D 체험!', cost: 58000, stam: 14, sat: 30,
+            missions: ['1. 숯불 테이블에 자리 잡기', '2. 흑돼지 오겹살 불판에 굽기', '3. 멜젓에 찍어 맛있게 먹기', '4. 시원한 한라봉 에이드 마시기'],
+            btnLabels: ['🪑 테이블 착석', '🔥 흑돼지 굽기', '🥓 멜젓 찍어 먹기', '🍊 한라봉 에이드'] },
+          { id: 'cju_aewol', is3D: true, theme3D: 'healing', sky: 0xfdba74, floorCol: 0xfef3c7, accentCol: 0x0ea5e9, icon: '☕', name: '애월 오션뷰 카페 3D', tagLabel: '3D 카페', desc: '노을 지는 애월 바다 앞 테라스에서 커피와 디저트를 즐기세요!', cost: 16000, stam: 28, sat: 24,
+            missions: ['1. 카운터에서 한라봉 라떼 주문', '2. 바다 앞 야외 빈백에 앉기', '3. 제주 노을 감상하며 힐링하기', '4. 오션뷰 감성 인증샷 찍기'],
+            btnLabels: ['☕ 한라봉 라떼 주문', '🛋️ 야외 빈백 휴식', '🌅 제주 노을 감상', '📸 카페 인증샷'] },
+          { id: 'cju_udo', is3D: true, theme3D: 'boat', sky: 0x38bdf8, floorCol: 0x0284c7, accentCol: 0xfacc15, icon: '⛴️', name: '우도 해안 라이딩 & 보트 3D', tagLabel: '3D 해양', desc: '에메랄드빛 우도 바다를 가로지르며 땅콩 아이스크림까지 즐기세요!', cost: 32000, stam: -16, sat: 30,
+            missions: ['1. 우도 선착장 부표 통과하기', '2. 에메랄드 바다 한가운데 감상', '3. 우도 땅콩 아이스크림 맛보기', '4. 하얀 등대 포토존 인증샷'],
+            btnLabels: ['⛴️ 선착장 출발', '🌊 바다 풍경 감상', '🍦 땅콩 아이스크림', '📸 우도 등대 촬영'] },
+          { id: 'cju_hallasan', is3D: true, theme3D: 'healing', sky: 0xbae6fd, floorCol: 0x15803d, accentCol: 0x78350f, icon: '🌲', name: '사려니숲길 산책 3D', tagLabel: '3D 힐링', desc: '붉은 화산송이 길과 쭉 뻗은 삼나무 숲을 1인칭으로 걸어보세요!', cost: 0, stam: 20, sat: 22,
+            missions: ['1. 삼나무 숲길 입구 통과하기', '2. 숲속 나무 데크에서 심호흡', '3. 야생 노루 조형물 구경하기', '4. 숲길 포토존 인증샷 찍기'],
+            btnLabels: ['🌲 숲길 입장', '🍃 피톤치드 심호흡', '🦌 숲속 구경', '📸 숲길 인증샷'] }
+        ]
+      },
+      bangkok: {
+        id: 'bangkok', code: 'BKK', name: '방콕', country: '태국', flag: '🇹🇭',
+        flightFromICN: 460000, taxiFare: 12000, taxiColor: 0xec4899, taxiSky: 0x312e81,
+        costLabel: '물가 저렴', vibe: '전 코스 3D! 야시장·왕궁·마사지·보트',
+        lodging: [
+          { name: '카오산 부티크 호텔', cost: 45000, stam: 45, sat: 6, desc: '1F 로비·엘리베이터·502호 3D 객실' },
+          { name: '수쿰빗 시티뷰 호텔', cost: 95000, stam: 65, sat: 10, desc: '1F 로비·엘리베이터·502호 3D 객실' },
+          { name: '차오프라야 5성급 스위트', cost: 240000, stam: 90, sat: 18, desc: '최고급 3D 스위트룸' }
+        ],
+        actions: [
+          { id: 'bkk_3d_joddfairs', is3D: true, theme3D: 'street', sky: 0x1e1b4b, floorCol: 0x334155, accentCol: 0xec4899, icon: '🥭', name: '쩟페어 야시장 & 왓아룬 3D', tagLabel: '3D 야시장', desc: '망고밥 주문, 테이블 식사, 황금 왓아룬 인증샷!', cost: 14000, stam: -14, sat: 34,
+            missions: ['1. 망고 스티키 라이스 주문', '2. 야외 벤치에서 즐기기', '3. 빈 컵 수거함에 버리기', '4. 황금 왓아룬 포토존 인증샷'],
+            btnLabels: ['🥭 망고밥 주문', '🪑 벤치에서 먹기', '🗑️ 빈 컵 버리기', '📸 왓아룬 촬영'] },
+          { id: 'bkk_palace', is3D: true, theme3D: 'museum', sky: 0x38bdf8, floorCol: 0xfef3c7, accentCol: 0xf59e0b, icon: '🛕', name: '방콕 왕궁 & 에메랄드 사원 3D', tagLabel: '3D 왕궁', desc: '눈부신 황금빛 왕궁 회랑을 걸으며 에메랄드 불상을 관람하세요!', cost: 25000, stam: -18, sat: 28,
+            missions: ['1. 왕궁 입구에서 복장 확인받기', '2. 황금 체디(탑) 가까이서 보기', '3. 에메랄드 사원 내부 관람', '4. 황금 왕궁 포토존 인증샷'],
+            btnLabels: ['🎫 왕궁 입장', '✨ 황금 탑 관람', '🛕 사원 내부 보기', '📸 왕궁 인증샷'] },
+          { id: 'bkk_massage', is3D: true, theme3D: 'healing', sky: 0x1e1b4b, floorCol: 0x78350f, accentCol: 0xa855f7, icon: '💆', name: '전통 타이 아로마 마사지 3D', tagLabel: '3D 스파', desc: '은은한 촛불이 켜진 3D 스파 룸에서 아로마 오일을 고르고 완전 회복!', cost: 35000, stam: 40, sat: 26,
+            missions: ['1. 리셉션에서 웰컴 허브티 마시기', '2. 라벤더 아로마 오일 선택하기', '3. 마사지 베드에서 피로 풀기', '4. 개운하게 스트레칭 마무리'],
+            btnLabels: ['🍵 허브티 마시기', '💐 아로마 오일 선택', '💆 마사지 받기', '✨ 힐링 완료!'] },
+          { id: 'bkk_rooftop', is3D: true, theme3D: 'climb', sky: 0x0f172a, floorCol: 0x1e293b, accentCol: 0xf43f5e, icon: '🍸', name: '스카이 루프탑 바 야경 3D', tagLabel: '3D 루프탑', desc: '60층 야외 루프탑 바에서 방콕의 화려한 야경과 칵테일을 즐기세요!', cost: 75000, stam: -8, sat: 32,
+            missions: ['1. 바 카운터에서 시그니처 칵테일 주문', '2. 스카이 라운지 소파에 앉기', '3. 방콕 도심 야경 감상하기', '4. 칵테일 들고 야경 인증샷'],
+            btnLabels: ['🍸 칵테일 주문', '🛋️ 라운지 착석', '🌃 방콕 야경 감상', '📸 루프탑 인증샷'] },
+          { id: 'bkk_boat', is3D: true, theme3D: 'boat', sky: 0x7dd3fc, floorCol: 0x0369a1, accentCol: 0xf59e0b, icon: '🚤', name: '수상시장 보트 투어 3D', tagLabel: '3D 보트', desc: '현지 롱테일 보트를 타고 물 위 상점에서 열대 과일을 사 먹어보세요!', cost: 38000, stam: -14, sat: 28,
+            missions: ['1. 수상시장 보트 선착장 출발', '2. 물 위 과일 배에서 코코넛 구매', '3. 다리 아래 지나며 풍경 감상', '4. 수상시장 인증샷 찍기'],
+            btnLabels: ['🚤 보트 출발', '🥥 코코넛 주스 구매', '🌉 수상 마을 구경', '📸 보트 인증샷'] },
+          { id: 'bkk_park', is3D: true, theme3D: 'healing', sky: 0x7dd3fc, floorCol: 0x22c55e, accentCol: 0x0ea5e9, icon: '🌴', name: '룸피니 공원 & 아이콘시암 3D', tagLabel: '3D 힐링', desc: '야자수 우거진 초록 호수 공원을 산책하며 여유를 만끽하세요!', cost: 10000, stam: 18, sat: 22,
+            missions: ['1. 야자수 산책로 걷기', '2. 호수 전망대에서 물고기 구경', '3. 시원한 타이 밀크티 마시기', '4. 공원 포토존 인증샷 찍기'],
+            btnLabels: ['🌴 산책로 걷기', '🏞️ 호수 구경', '🧋 타이 밀크티', '📸 공원 인증샷'] }
+        ]
+      },
+      paris: {
+        id: 'paris', code: 'CDG', name: '파리', country: '프랑스', flag: '🇫🇷',
+        flightFromICN: 1120000, taxiFare: 45000, taxiColor: 0x2563eb, taxiSky: 0xfdba74,
+        costLabel: '물가 높음', vibe: '전 코스 3D! 에펠탑·루브르·센강·비스트로',
+        lodging: [
+          { name: '몽마르트 감성 호텔', cost: 95000, stam: 45, sat: 6, desc: '1F 로비·엘리베이터·502호 3D 객실' },
+          { name: '마레지구 부티크 호텔', cost: 210000, stam: 65, sat: 12, desc: '1F 로비·엘리베이터·502호 3D 객실' },
+          { name: '샹젤리제 에펠뷰 스위트', cost: 450000, stam: 90, sat: 18, desc: '최고급 3D 스위트룸' }
+        ],
+        actions: [
+          { id: 'par_3d_eiffel', is3D: true, theme3D: 'street', sky: 0xfdba74, floorCol: 0xe2e8f0, accentCol: 0x2563eb, icon: '🥐', name: '에펠탑 노천 카페 거리 3D', tagLabel: '3D 거리', desc: '크루아상 주문, 테라스 휴식, 3D 에펠탑 인증샷!', cost: 22000, stam: -12, sat: 36,
+            missions: ['1. 노천 카페에서 크루아상 주문', '2. 테라스 벤치에서 즐기기', '3. 빈 컵 휴지통에 버리기', '4. 에펠탑 포토존 인증샷 찍기'],
+            btnLabels: ['🥐 크루아상 주문', '🪑 테라스 휴식', '🗑️ 빈 컵 버리기', '📸 에펠탑 촬영'] },
+          { id: 'par_louvre', is3D: true, theme3D: 'museum', sky: 0xfef3c7, floorCol: 0x92400e, accentCol: 0xd97706, icon: '🖼️', name: '루브르 박물관 관람 3D', tagLabel: '3D 박물관', desc: '유리 피라미드를 지나 갤러리에서 모나리자와 조각상을 감상하세요!', cost: 34000, stam: -20, sat: 32,
+            missions: ['1. 박물관 오디오 가이드 대여', '2. 중앙 대리석 조각상 감상하기', '3. 모나리자 명화 가까이서 보기', '4. 유리 피라미드 앞 인증샷'],
+            btnLabels: ['🎧 가이드 대여', '🗿 조각상 감상', '🖼️ 모나리자 관람', '📸 박물관 인증샷'] },
+          { id: 'par_bistro', is3D: true, theme3D: 'dining', sky: 0x312e81, floorCol: 0x78350f, accentCol: 0xb91c1c, icon: '🍷', name: '로컬 비스트로 코스 요리 3D', tagLabel: '3D 미식', desc: '촛불 켜진 파리 비스트로에서 스테이크 프리트와 와인을 즐기세요!', cost: 115000, stam: 12, sat: 34,
+            missions: ['1. 창가 촛불 테이블에 앉기', '2. 따뜻한 어니언 수프 맛보기', '3. 스테이크 프리트 맛있게 먹기', '4. 프랑스 레드 와인 건배하기'],
+            btnLabels: ['🪑 테이블 착석', '🍲 어니언 수프', '🥩 스테이크 먹기', '🍷 레드 와인 건배'] },
+          { id: 'par_montmartre', is3D: true, theme3D: 'climb', sky: 0xfdba74, floorCol: 0xd6d3d1, accentCol: 0x6366f1, icon: '🎨', name: '몽마르트 언덕 & 사크레쾨르 3D', tagLabel: '3D 언덕', desc: '계단을 올라 화가들의 광장과 파리 시내 전경을 한눈에 담으세요!', cost: 15000, stam: -16, sat: 28,
+            missions: ['1. 몽마르트 언덕 계단 오르기', '2. 거리 화가의 캔버스 구경하기', '3. 사크레쾨르 대성당 앞 도착', '4. 파리 전경 파노라마 인증샷'],
+            btnLabels: ['🥾 언덕 오르기', '🎨 화가 그림 구경', '⛪ 성당 앞 도착', '📸 파리 전경 촬영'] },
+          { id: 'par_cruise', is3D: true, theme3D: 'boat', sky: 0x0f172a, floorCol: 0x1e3a8a, accentCol: 0xfacc15, icon: '🚢', name: '센강 바토무슈 야경 유람선 3D', tagLabel: '3D 유람선', desc: '밤하늘 아래 반짝이는 센강을 유람하며 화이트 에펠을 감상하세요!', cost: 28000, stam: 8, sat: 32,
+            missions: ['1. 유람선 갑판 2층에 탑승하기', '2. 알렉상드르 3세 다리 통과', '3. 반짝이는 화이트 에펠 감상', '4. 센강 야경 인생샷 찍기'],
+            btnLabels: ['🚢 유람선 탑승', '🌉 파리 다리 통과', '✨ 화이트 에펠 감상', '📸 센강 야경 촬영'] },
+          { id: 'par_cafe', is3D: true, theme3D: 'healing', sky: 0xfed7aa, floorCol: 0xe2e8f0, accentCol: 0x059669, icon: '☕', name: '마레지구 감성 카페 & 산책 3D', tagLabel: '3D 카페', desc: '파리지앵처럼 노천 테라스에 앉아 에스프레소와 마카롱을 즐기세요!', cost: 18000, stam: 26, sat: 24,
+            missions: ['1. 에스프레소 & 마카롱 주문하기', '2. 테라스 원형 테이블에 앉기', '3. 파리 골목 풍경 보며 휴식', '4. 감성 테라스 인증샷 찍기'],
+            btnLabels: ['☕ 에스프레소 주문', '🪑 테라스 착석', '🥐 마카롱 즐기기', '📸 테라스 인증샷'] }
+        ]
+      }
+    };
+
+    const BUDGET_TIERS = [
+      { id: 'budget', name: '배낭 실속', amount: 1800000 },
+      { id: 'standard', name: '표준 여행', amount: 3000000 },
+      { id: 'luxury', name: '여유 럭셔리', amount: 4800000 }
+    ];
+
+    // =========================================================
+    // 2. GAME STATE & CORE FLOW
+    // =========================================================
+    const state = {
+      screen: 'booking',
+      selectedCity: 'tokyo',
+      selectedDays: 3,
+      selectedTier: 'standard',
+      selectedSpots: ['tyo_3d_onsen', 'tyo_shibuya', 'tyo_ramen'],
+      ticketPurchased: false,
+
+      totalDays: 3, day: 1, currentCity: 'tokyo', currentLocation: '호텔',
+      plannedSpots: [], completedSpotDays: [],
+      initialBudget: 3000000, budget: 3000000, totalSpent: 0,
+      stamina: 95, satisfaction: 25, tab: 'actions',
+      visitedCities: [], doneActions: {}, logs: [],
+      earlyReturn: false, modal: null, pendingFlightTransfer: null
+    };
+
+    const fmtWon = (n) => '₩' + Math.round(n).toLocaleString('ko-KR');
+
+    function showToast(msg) {
+      const root = document.getElementById('toast-root');
+      root.innerHTML = `<div class="toast">${msg}</div>`;
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => { root.innerHTML = ''; }, 2800);
+    }
+
+    function addLog(text) {
+      const city = CITIES[state.currentCity];
+      state.logs.unshift({ day: state.day, loc: state.currentLocation, city: `${city.flag} ${city.name}`, text });
+    }
+
+    function getSelectedTierObj() { return BUDGET_TIERS.find(t => t.id === state.selectedTier); }
+
+    function autoSyncSelectedSpots() {
+      const validIds = CITIES[state.selectedCity].actions.map(a => a.id);
+      state.selectedSpots = state.selectedSpots.filter(id => validIds.includes(id)).slice(0, state.selectedDays);
+      while (state.selectedSpots.length < state.selectedDays) {
+        const next = validIds.find(id => !state.selectedSpots.includes(id));
+        if (!next) break;
+        state.selectedSpots.push(next);
+      }
+    }
+
+    function toggleBookingSpot(actionId) {
+      if (state.ticketPurchased) { showToast('이미 티켓을 구매했습니다.'); return; }
+      const idx = state.selectedSpots.indexOf(actionId);
+      if (idx >= 0) state.selectedSpots.splice(idx, 1);
+      else {
+        if (state.selectedSpots.length >= state.selectedDays) { showToast(`최대 ${state.selectedDays}개까지 선택할 수 있어요!`); return; }
+        state.selectedSpots.push(actionId);
+      }
+      render();
+    }
+
+    function purchaseTicket() {
+      const city = CITIES[state.selectedCity], tier = getSelectedTierObj();
+      if (state.selectedSpots.length !== state.selectedDays) { showToast(`관광지 ${state.selectedDays}개를 모두 선택해주세요!`); return; }
+      if (tier.amount - city.flightFromICN < 80000) { showToast('예산이 부족합니다!'); return; }
+      SFX.coin(); state.ticketPurchased = true;
+      showToast(`🎫 ${city.flag} ${city.name} 항공권 구매 완료! 이제 걸어서 게이트로 이동하세요.`);
+      render();
+    }
+
+    function boardPurchasedFlight() {
+      if (!state.ticketPurchased) return;
+      const city = CITIES[state.selectedCity], tier = getSelectedTierObj();
+      state.totalDays = state.selectedDays; state.day = 1;
+      state.currentCity = city.id; state.currentLocation = '공항';
+      state.plannedSpots = [...state.selectedSpots]; state.completedSpotDays = [];
+      state.initialBudget = tier.amount; state.budget = tier.amount - city.flightFromICN; state.totalSpent = city.flightFromICN;
+      state.stamina = 90; state.satisfaction = 25; state.tab = 'actions';
+      state.visitedCities = [city.id]; state.doneActions = {}; state.logs = []; state.earlyReturn = false; state.modal = null;
+      addLog(`🎫 인천 → ${city.name}(${city.code}) ${state.totalDays}일 항공권 구매 (${fmtWon(city.flightFromICN)})`);
+      openFlight3D({ fromLabel: 'ICN 서울', toCityId: city.id });
+    }
+
+    function getTodayPlannedSpot() {
+      const city = CITIES[state.currentCity] || CITIES.tokyo;
+      return city.actions.find(a => a.id === state.plannedSpots[state.day - 1]) || city.actions[0];
+    }
+    function isTodaySpotCompleted() { return state.completedSpotDays.includes(state.day); }
+
+    function openAirportTaxiChoice() {
+      state.screen = 'play'; state.currentLocation = '공항';
+      state.modal = { type: 'airport_taxi' }; render();
+    }
+
+    function takeTaxiFromAirport(targetType) {
+      const city = CITIES[state.currentCity] || CITIES.tokyo;
+      const fare = city.taxiFare;
+      if (state.budget >= fare) { state.budget -= fare; state.totalSpent += fare; }
+      state.modal = null;
+      render();
+
+      const todaySpot = getTodayPlannedSpot();
+      if (targetType === 'hotel') {
+        addLog(`🚕 공항 → 호텔 택시 이동 (${fmtWon(fare)})`);
+        openTaxi3D({
+          fromLabel: `🛬 ${city.code} 공항`, toLabel: `🏨 ${city.name} 호텔`, fare,
+          onArrive: () => {
+            state.currentLocation = '호텔';
+            render();
+            openHotel3D({ hotelName: `${city.name} 호텔`, isNightSleep: false, stamBonus: 25, satBonus: 10 });
+          }
+        });
+      } else {
+        addLog(`🚕 공항 → ${todaySpot.name} 택시 바로 이동 (${fmtWon(fare)})`);
+        openTaxi3D({
+          fromLabel: `🛬 ${city.code} 공항`, toLabel: `${todaySpot.icon} ${todaySpot.name}`, fare,
+          onArrive: () => {
+            state.currentLocation = todaySpot.name; render();
+            visitPlannedSpot(todaySpot.id, true);
+          }
+        });
+      }
+    }
+
+    function visitPlannedSpot(actionId, alreadyArrivedByTaxi = false) {
+      const city = CITIES[state.currentCity];
+      const action = city.actions.find(a => a.id === actionId);
+      if (!action) return;
+      const todaySpot = getTodayPlannedSpot();
+      if (action.id !== todaySpot.id) { showToast(`DAY ${state.day} 예약 코스(${todaySpot.name})부터 방문해주세요!`); return; }
+      if (isTodaySpotCompleted()) { showToast('오늘의 예약 관광을 이미 완료했습니다!'); return; }
+
+      if (!alreadyArrivedByTaxi && state.currentLocation !== action.name) {
+        const fare = Math.round(city.taxiFare * 0.7);
+        if (state.budget >= fare) { state.budget -= fare; state.totalSpent += fare; }
+        openTaxi3D({
+          fromLabel: `🏨 ${state.currentLocation}`, toLabel: `${action.icon} ${action.name}`, fare,
+          onArrive: () => { state.currentLocation = action.name; render(); visitPlannedSpot(action.id, true); }
+        });
+        return;
+      }
+
+      if (state.budget < action.cost) { showToast(`💸 경비(${fmtWon(action.cost)})가 부족합니다!`); return; }
+      // EVERY SINGLE SPOT NOW LAUNCHES ITS OWN FITTING 3D MINI-GAME!
+      openWorld3D(action);
+    }
+
+    function returnToHotelForNight() {
+      if (state.day >= state.totalDays) { finishTrip(false); return; }
+      const city = CITIES[state.currentCity], fare = Math.round(city.taxiFare * 0.65);
+      if (state.currentLocation !== '호텔') {
+        if (state.budget >= fare) { state.budget -= fare; state.totalSpent += fare; }
+        openTaxi3D({
+          fromLabel: `📍 ${state.currentLocation}`, toLabel: `🏨 ${city.name} 호텔`, fare,
+          onArrive: () => { state.currentLocation = '호텔'; state.modal = { type: 'lodging' }; render(); }
+        });
+      } else { state.modal = { type: 'lodging' }; render(); }
+    }
+
+    function chooseLodging(idx) {
+      const city = CITIES[state.currentCity];
+      let hotelName = `${city.name} 라운지`, stamBonus = 25, satBonus = 0;
+      if (idx === -1) state.satisfaction = Math.max(0, state.satisfaction - 5);
+      else {
+        const lodge = city.lodging[idx];
+        if (state.budget < lodge.cost) { showToast('경비가 부족합니다.'); return; }
+        state.budget -= lodge.cost; state.totalSpent += lodge.cost;
+        hotelName = lodge.name; stamBonus = lodge.stam; satBonus = lodge.sat;
+        addLog(`🏨 ${lodge.name} 체크인 (${fmtWon(lodge.cost)})`);
+      }
+      state.modal = null; render();
+      openHotel3D({ hotelName, isNightSleep: true, stamBonus, satBonus });
+    }
+
+    function buyTransferTicket(targetCityId) {
+      const fromCity = CITIES[state.currentCity], target = CITIES[targetCityId];
+      const cost = target.flightFromICN > 400000 ? 480000 : 210000;
+      if (state.budget < cost) { showToast('경비가 부족합니다.'); return; }
+      state.budget -= cost; state.totalSpent += cost;
+      state.pendingFlightTransfer = { fromCityId: fromCity.id, toCityId: targetCityId, cost };
+      SFX.coin(); render();
+    }
+
+    function boardTransferFlight() {
+      const tr = state.pendingFlightTransfer; if (!tr) return;
+      const fromCity = CITIES[tr.fromCityId], target = CITIES[tr.toCityId];
+      state.pendingFlightTransfer = null; state.currentCity = target.id;
+      if (!state.visitedCities.includes(target.id)) { state.visitedCities.push(target.id); state.satisfaction += 14; }
+      const rem = state.totalDays - state.day + 1;
+      for (let i = 0; i < rem; i++) state.plannedSpots[state.day - 1 + i] = (target.actions[i] || target.actions[0]).id;
+      state.tab = 'actions';
+      openFlight3D({ fromLabel: `${fromCity.code} ${fromCity.name}`, toCityId: target.id });
+    }
+
+    function finishTrip(isEarly) { state.earlyReturn = isEarly; state.modal = null; state.screen = 'report'; render(); }
+
+    function calculateReport() {
+      const daysCompleted = state.earlyReturn ? Math.max(1, state.day) : state.totalDays;
+      const uniqueActions = Object.keys(state.doneActions).length;
+      const score = Math.round((state.satisfaction / daysCompleted) * 2.2 + state.visitedCities.length * 14 + uniqueActions * 8);
+      const grade = score >= 120 ? 'S' : score >= 92 ? 'A' : score >= 65 ? 'B' : 'C';
+      const titles = { S: '완벽한 프로 월드 트래블러', A: '여유와 효율의 베테랑 여행가', B: '알찬 추억을 쌓은 자유 여행자', C: '좌충우돌 초보 여행자' };
+      return { score, grade, title: titles[grade], uniqueActions, daysCompleted };
+    }
+
+    // =========================================================
+    // 3. UI RENDERING
+    // =========================================================
+    function render() {
+      const app = document.getElementById('app');
+      if (state.screen === 'booking') app.innerHTML = renderBookingScreen();
+      else if (state.screen === 'play') app.innerHTML = renderPlayScreen();
+      else app.innerHTML = renderReportScreen();
+      renderModal();
+    }
+
+    function renderBookingScreen() {
+      const city = CITIES[state.selectedCity], tier = getSelectedTierObj();
+      const remaining = tier.amount - city.flightFromICN;
+      const spotsReady = state.selectedSpots.length === state.selectedDays;
+
+      return `
+        <div class="hero-banner">
+          <div class="brand-tag">TRAVELLER v12 · 전 관광지 24곳 100% 3D 게임</div>
+          <div class="hero-title">어디를 가도 3D 미니게임!<br/>온천·전망대·미식·보트·박물관</div>
+          <div class="hero-desc">이제 모든 도시의 모든 관광지(24곳 전체)가 장소에 알맞은 3D 체험 게임으로 펼쳐집니다.</div>
+        </div>
+
+        <div class="main-content no-nav" style="padding-top:0;">
+          <div class="flow-steps">
+            <div class="flow-step ${!state.ticketPurchased ? 'active' : 'done'}">1. 일정·티켓</div>
+            <div class="flow-step ${state.ticketPurchased ? 'active' : ''}">2. 3D 비행</div>
+            <div class="flow-step">3. 3D 택시·호텔</div>
+            <div class="flow-step">4. 맞춤형 3D 게임</div>
+          </div>
+
+          <div class="card">
+            <div class="section-title"><span>1. 여행지 선택</span><span>전 관광지 3D 지원</span></div>
+            <div class="city-list">
+              ${Object.values(CITIES).map(c => `
+                <button class="city-option ${state.selectedCity === c.id ? 'selected' : ''}" onclick="selectCity('${c.id}')" ${state.ticketPurchased ? 'disabled' : ''}>
+                  <div class="city-opt-left">
+                    <div class="city-opt-flag">${c.flag}</div>
+                    <div>
+                      <div class="city-opt-name">${c.name} <span style="font-size:11px; color:#64748b;">${c.code}</span> <span class="badge-inline-new">전코스 3D</span></div>
+                      <div class="city-opt-tags">${c.vibe}</div>
+                    </div>
+                  </div>
+                  <div class="city-opt-right"><div class="city-opt-price mono">${fmtWon(c.flightFromICN)}</div><div class="cost-level">${c.costLabel}</div></div>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="section-title"><span>2. 여행 일수 선택</span><span>일수만큼 관광지 선택</span></div>
+            <div class="preset-row">${[2, 3, 4, 5].map(d => `<button class="preset-btn ${state.selectedDays === d ? 'active' : ''}" onclick="selectDays(${d})" ${state.ticketPurchased ? 'disabled' : ''}>${d}일</button>`).join('')}</div>
+            <div class="slider-wrap">
+              <input type="range" min="2" max="6" value="${state.selectedDays}" oninput="selectDays(Number(this.value))" ${state.ticketPurchased ? 'disabled' : ''} />
+              <div class="days-badge mono">${state.selectedDays}일</div>
+            </div>
+          </div>
+
+          <div class="card" style="border-color:${spotsReady ? '#93c5fd' : '#fca5a5'};">
+            <div class="section-title">
+              <span>3. ${city.name} 3D 관광지 ${state.selectedDays}개 선택</span>
+              <span class="mono" style="color:${spotsReady ? '#1d4ed8' : '#dc2626'};">${state.selectedSpots.length} / ${state.selectedDays}개</span>
+            </div>
+            <div class="city-list">
+              ${city.actions.map(a => {
+                const orderIdx = state.selectedSpots.indexOf(a.id), picked = orderIdx >= 0;
+                return `
+                  <button class="spot-pick-item ${picked ? 'picked' : ''}" onclick="toggleBookingSpot('${a.id}')" ${state.ticketPurchased ? 'disabled' : ''}>
+                    <div style="display:flex; align-items:center; gap:9px;">
+                      <span style="font-size:20px;">${a.icon}</span>
+                      <div>
+                        <div style="font-size:13px; font-weight:700; color:#0f172a;">${a.name} <span class="badge-inline-3d">${a.tagLabel}</span></div>
+                        <div style="font-size:11px; color:#64748b;">${a.cost === 0 ? '무료' : fmtWon(a.cost)} · 만족도 +${a.sat}</div>
+                      </div>
+                    </div>
+                    <div class="spot-order-badge mono">${picked ? `DAY ${orderIdx + 1}` : '선택'}</div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="section-title"><span>4. 총 여행 예산</span><span>항공권 포함</span></div>
+            <div class="tier-grid">${BUDGET_TIERS.map(t => `<button class="tier-btn ${state.selectedTier === t.id ? 'active' : ''}" onclick="selectTier('${t.id}')" ${state.ticketPurchased ? 'disabled' : ''}><div class="tier-name">${t.name}</div><div class="tier-amount mono">${fmtWon(t.amount)}</div></button>`).join('')}</div>
+          </div>
+
+          <div class="boarding-pass ${state.ticketPurchased ? 'issued' : ''}">
+            ${state.ticketPurchased ? '<div class="issued-stamp">✓ 발권 완료</div>' : ''}
+            <div class="bp-top">
+              <div class="bp-route">
+                <div><div class="bp-code">ICN</div><div class="bp-city-name">서울</div></div>
+                <div class="bp-plane"><span class="bp-line"></span><span>✈</span><span class="bp-line"></span></div>
+                <div style="text-align:right;"><div class="bp-code">${city.code}</div><div class="bp-city-name">${city.name}</div></div>
+              </div>
+              <div class="bp-meta"><span>GATE 12</span><span>좌석: 12A (프리미엄)</span><span>일정: ${state.selectedDays}일</span></div>
+            </div>
+            <div class="bp-divider"><div class="bp-dashes"></div></div>
+            <div class="bp-body">
+              <div class="cost-row"><span>왕복 항공권 (${city.code})</span><span class="mono" style="color:#dc2626;">-${fmtWon(city.flightFromICN)}</span></div>
+              <div class="cost-row total"><span>현지 가용 경비</span><span class="mono" style="color:${remaining >= 80000 ? '#1d4ed8' : '#dc2626'};">${fmtWon(remaining)}</span></div>
+            </div>
+          </div>
+
+          ${!state.ticketPurchased ? `
+            <button class="btn-primary" onclick="purchaseTicket()" ${(!spotsReady || remaining < 80000) ? 'disabled' : ''}>
+              ${!spotsReady ? `관광지 ${state.selectedDays}개를 선택하세요` : `🎫 ${city.name} ${state.selectedDays}일 항공권 구매하기 (${fmtWon(city.flightFromICN)})`}
+            </button>
+          ` : `
+            <button class="btn-primary green" onclick="boardPurchasedFlight()">🚶 GATE 12로 걸어가 티켓 스캔 & 탑승 ✈️</button>
+            <button class="btn-secondary" style="margin-top:8px;" onclick="cancelPurchasedTicket()">예약 다시 수정하기</button>
+          `}
+        </div>
+      `;
+    }
+
+    function renderPlayScreen() {
+      const city = CITIES[state.currentCity];
+      const stamColor = state.stamina > 50 ? '#10b981' : state.stamina > 25 ? '#f59e0b' : '#ef4444';
+      const budgetRatio = Math.max(0, Math.min(100, (state.budget / state.initialBudget) * 100));
+      const satRatio = Math.max(0, Math.min(100, (state.satisfaction / (state.totalDays * 38)) * 100));
+
+      return `
+        <header class="app-header">
+          <div class="header-top">
+            <div class="city-badge">
+              <div class="city-flag">${city.flag}</div>
+              <div><div class="city-title">${city.name}</div><div class="city-sub">현재 위치: ${state.currentLocation}</div></div>
+            </div>
+            <div class="day-pill mono"><span class="slot-dot"></span>DAY ${state.day} / ${state.totalDays}</div>
+          </div>
+          <div class="stats-grid">
+            <div class="stat-box"><div class="stat-label"><span>💰 남은 경비</span></div><div class="stat-value mono">${fmtWon(state.budget)}</div><div class="stat-bar-bg"><div class="stat-bar-fill" style="width:${budgetRatio}%; background:#38bdf8;"></div></div></div>
+            <div class="stat-box"><div class="stat-label"><span>⚡ 체력</span></div><div class="stat-value mono">${state.stamina}%</div><div class="stat-bar-bg"><div class="stat-bar-fill" style="width:${state.stamina}%; background:${stamColor};"></div></div></div>
+            <div class="stat-box"><div class="stat-label"><span>✨ 만족도</span></div><div class="stat-value mono">${state.satisfaction}</div><div class="stat-bar-bg"><div class="stat-bar-fill" style="width:${satRatio}%; background:#fbbf24;"></div></div></div>
+          </div>
+        </header>
+
+        <main class="main-content">
+          ${state.tab === 'actions' ? renderActionsTab(city) : ''}
+          ${state.tab === 'flights' ? renderFlightsTab() : ''}
+          ${state.tab === 'log' ? renderLogTab() : ''}
+        </main>
+
+        <nav class="bottom-nav">
+          <button class="nav-btn ${state.tab === 'actions' ? 'active' : ''}" onclick="switchTab('actions')"><span class="nav-icon">🗺️</span><span>예약 일정</span></button>
+          <button class="nav-btn ${state.tab === 'flights' ? 'active' : ''}" onclick="switchTab('flights')"><span class="nav-icon">✈️</span><span>도시 이동</span></button>
+          <button class="nav-btn ${state.tab === 'log' ? 'active' : ''}" onclick="switchTab('log')"><span class="nav-icon">🛂</span><span>여권 · 기록</span></button>
+        </nav>
+      `;
+    }
+
+    function renderActionsTab(city) {
+      const todaySpot = getTodayPlannedSpot(), todayDone = isTodaySpotCompleted();
+      return `
+        <div class="location-banner">
+          <div><div style="font-size:11px; color:#94a3b8; font-weight:700;">현재 위치</div><div style="font-size:15px; font-weight:800;">📍 ${state.currentLocation}</div></div>
+          <div style="text-align:right;"><div style="font-size:11px; color:#94a3b8;">오늘의 코스</div><div style="font-size:12px; font-weight:800; color:${todayDone ? '#4ade80' : '#facc15'};">${todayDone ? '✅ 완료' : `🎯 ${todaySpot.name}`}</div></div>
+        </div>
+
+        <div class="itinerary-progress">
+          ${state.plannedSpots.map((sid, i) => {
+            const d = i + 1, done = state.completedSpotDays.includes(d), isCur = d === state.day;
+            return `<div class="day-chip ${done ? 'done' : isCur ? 'current' : ''}">DAY ${d} ${done ? '✓' : isCur ? '●' : '🔒'}</div>`;
+          }).join('')}
+        </div>
+
+        ${state.currentLocation === '호텔' && !todayDone ? `
+          <div class="card" style="background:#f5f3ff; border-color:#c4b5fd; padding:12px 14px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <div>
+                <div style="font-size:13px; font-weight:800; color:#5b21b6;">🏨 3D 호텔 (1F 로비→5F 객실)</div>
+                <div style="font-size:11px; color:#6d28d9;">열쇠·엘리베이터·화장실·침대 체험</div>
+              </div>
+              <button onclick="openHotel3D({ hotelName: '${city.name} 호텔', isNightSleep: false, stamBonus: 20, satBonus: 8 })" style="background:#7c3aed; color:#fff; border:none; padding:8px 12px; border-radius:10px; font-size:12px; font-weight:800; cursor:pointer;">3D 입장</button>
+            </div>
+          </div>
+        ` : ''}
+
+        ${todayDone ? `
+          <div class="card" style="background:#ecfdf5; border-color:#6ee7b7; text-align:center;">
+            <div style="font-size:15px; font-weight:800; color:#065f46; margin-bottom:6px;">🎉 DAY ${state.day} 3D 관광 완료!</div>
+            <button class="btn-primary green" onclick="returnToHotelForNight()">
+              ${state.day >= state.totalDays ? '🏠 귀국 및 최종 리포트 보기' : `🏨 3D 호텔에서 자고 DAY ${state.day + 1} 관광지 가기`}
+            </button>
+          </div>
+        ` : ''}
+
+        ${state.plannedSpots.map((sid, idx) => {
+          const d = idx + 1, a = city.actions.find(act => act.id === sid) || city.actions[0];
+          const done = state.completedSpotDays.includes(d), isToday = d === state.day, locked = d > state.day;
+          return `
+            <button class="action-card ${isToday && !done ? 'featured-3d' : ''} ${locked ? 'locked-spot' : ''}" onclick="visitPlannedSpot('${a.id}')" ${(locked || done) ? 'disabled' : ''}>
+              <div class="action-top">
+                <div class="action-title-wrap">
+                  <div class="action-icon">${a.icon}</div>
+                  <div><div style="font-size:10.5px; font-weight:800; color:${isToday ? '#ea580c' : '#64748b'};">DAY ${d} 예약 코스</div><div class="action-name">${a.name}</div></div>
+                </div>
+                <div>${done ? '<span class="tag-pill tag-done">완료 ✓</span>' : locked ? '<span class="tag-pill tag-lock">🔒 대기</span>' : `<span class="tag-pill tag-3d">🎮 ${a.tagLabel}</span>`}</div>
+              </div>
+              <div class="action-desc">${a.desc}</div>
+              <div class="action-effects mono">
+                <span class="eff-pill ${a.cost === 0 ? 'eff-free' : 'eff-cost'}">${a.cost === 0 ? '무료' : '-' + fmtWon(a.cost)}</span>
+                <span class="eff-pill ${a.stam >= 0 ? 'eff-stam-up' : 'eff-stam-down'}">체력 ${a.stam >= 0 ? '+' + a.stam : a.stam}</span>
+                <span class="eff-pill eff-sat">만족도 +${a.sat}</span>
+              </div>
+            </button>
+          `;
+        }).join('')}
+      `;
+    }
+
+    function renderFlightsTab() {
+      const others = Object.values(CITIES).filter(c => c.id !== state.currentCity), tr = state.pendingFlightTransfer;
+      return `
+        ${tr ? `<div class="card" style="border:2px solid #10b981; background:#ecfdf5;"><div style="font-size:14px; font-weight:800; color:#065f46; margin-bottom:8px;">🎫 ${CITIES[tr.toCityId].flag} ${CITIES[tr.toCityId].name}행 발권 완료!</div><button class="btn-primary green" onclick="boardTransferFlight()">🚶 걸어서 비행기 탑승하기 ✈️</button></div>` : ''}
+        <div class="card">
+          <div class="section-title"><span>다른 도시 이동 (표 구매 → 도보 탑승)</span></div>
+          <div class="city-list">
+            ${others.map(c => {
+              const cost = c.flightFromICN > 400000 ? 480000 : 210000;
+              return `<button class="city-option" onclick="buyTransferTicket('${c.id}')" ${(state.budget < cost || tr) ? 'disabled' : ''}><div class="city-opt-left"><div class="city-opt-flag">${c.flag}</div><div><div class="city-opt-name">${c.name} (${c.code})</div><div class="city-opt-tags">${c.vibe}</div></div></div><div class="city-opt-right"><div class="city-opt-price mono">${fmtWon(cost)}</div></div></button>`;
+            }).join('')}
+          </div>
+        </div>
+        <div class="card"><button class="btn-secondary" style="color:#dc2626;" onclick="confirmEarlyReturn()">🏠 지금 조기 귀국하기</button></div>
+      `;
+    }
+
+    function renderLogTab() {
+      return `
+        <div class="card"><div class="section-title"><span>🛂 여권 스탬프</span></div><div class="stamps-grid">${state.visitedCities.map(id => `<div class="stamp">${CITIES[id].flag} ${CITIES[id].code} · ${CITIES[id].name}</div>`).join('')}</div></div>
+        <div class="card"><div class="section-title"><span>📖 여행 타임라인</span></div>${state.logs.map(l => `<div class="log-item"><div class="log-meta">DAY ${l.day} · ${l.loc} · ${l.city}</div><div>${l.text}</div></div>`).join('')}</div>
+      `;
+    }
+
+    function renderReportScreen() {
+      const rep = calculateReport();
+      return `
+        <div class="hero-banner" style="text-align:center; padding-bottom:28px;">
+          <div class="brand-tag">TRAVEL REPORT</div>
+          <div class="grade-circle grade-${rep.grade}">${rep.grade}</div>
+          <div class="hero-title" style="font-size:21px;">${rep.title}</div>
+          <div class="hero-desc">${rep.daysCompleted}일간의 맞춤 여행을 마쳤습니다! (점수 ${rep.score}점)</div>
+        </div>
+        <div class="main-content no-nav" style="padding-top:0;">
+          <div class="card"><div class="report-grid mono"><div class="report-stat"><div class="report-stat-label">최종 만족도</div><div class="report-stat-val" style="color:#2563eb;">✨ ${state.satisfaction}</div></div><div class="report-stat"><div class="report-stat-label">남은 경비</div><div class="report-stat-val" style="color:#059669;">${fmtWon(state.budget)}</div></div></div></div>
+          <button class="btn-primary" onclick="resetToBooking()">✈️ 새로운 여행 티켓 예매하기</button>
+        </div>
+      `;
+    }
+
+    function renderModal() {
+      const root = document.getElementById('modal-root');
+      if (!state.modal) { root.innerHTML = ''; return; }
+      if (state.modal.type === 'airport_taxi') {
+        const city = CITIES[state.currentCity], todaySpot = getTodayPlannedSpot();
+        root.innerHTML = `
+          <div class="modal-backdrop"><div class="modal-card">
+            <span class="modal-badge" style="background:#fef3c7; color:#b45309;">🚕 ${city.code} 공항 택시 승강장</span>
+            <div class="modal-title">${city.flag} ${city.name} 공항에 도착했습니다!</div>
+            <div class="modal-desc">택시를 타고 어디로 먼저 이동할까요? (요금: <strong class="mono">${fmtWon(city.taxiFare)}</strong>)</div>
+            <button class="choice-btn" style="border-color:#c4b5fd; background:#f5f3ff;" onclick="takeTaxiFromAirport('hotel')"><div class="choice-title">🚕 택시 타고 3D 호텔로 가기 🏨</div><div class="choice-sub">1층 로비에서 열쇠 받고 엘리베이터로 502호 입장!</div></button>
+            <button class="choice-btn" style="border-color:#fdba74; background:#fff7ed;" onclick="takeTaxiFromAirport('spot')"><div class="choice-title">🚕 택시 타고 DAY ${state.day} 3D 관광지 바로 가기 ${todaySpot.icon}</div><div class="choice-sub">[${todaySpot.name}]으로 바로 이동해 3D 게임 시작!</div></button>
+          </div></div>
+        `;
+      } else if (state.modal.type === 'lodging') {
+        const city = CITIES[state.currentCity], minCost = Math.min(...city.lodging.map(l => l.cost));
+        root.innerHTML = `
+          <div class="modal-backdrop"><div class="modal-card">
+            <span class="modal-badge" style="background:#ede9fe; color:#6d28d9;">🏨 DAY ${state.day} 3D 호텔 체크인</span>
+            <div class="modal-title">${city.flag} ${city.name}의 밤, 호텔을 선택하세요</div>
+            ${city.lodging.map((l, idx) => `<button class="choice-btn" onclick="chooseLodging(${idx})" ${state.budget < l.cost ? 'disabled' : ''}><div class="choice-title">${l.name} <span class="mono" style="float:right; color:#1d4ed8;">${fmtWon(l.cost)}</span></div><div class="choice-sub">${l.desc} · 체력 +${l.stam}</div></button>`).join('')}
+            ${state.budget < minCost ? `<button class="choice-btn" onclick="chooseLodging(-1)"><div class="choice-title" style="color:#b91c1c;">24시간 라운지에서 버티기 (무료)</div></button>` : ''}
+          </div></div>
+        `;
+      }
+    }
+
+    // =========================================================
+    // 4. SHARED 3D CARTOON HELPERS & PREMIUM SEAT
+    // =========================================================
+    function createSignTexture(title, subtitle, bg = '#fff7ed', accent = '#ea580c') {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, 512, 256);
+      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 18; ctx.strokeRect(9, 9, 494, 238);
+      ctx.fillStyle = accent; ctx.fillRect(18, 18, 476, 72);
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(title, 256, 65);
+      ctx.fillStyle = '#0f172a'; ctx.font = 'bold 26px sans-serif';
+      subtitle.split('\n').forEach((line, idx) => ctx.fillText(line, 256, 145 + idx * 42));
+      const tex = new THREE.CanvasTexture(c); tex.needsUpdate = true; return tex;
+    }
+
+    function addToonMesh(parent, geo, color, x = 0, y = 0, z = 0, addOutline = true) {
+      const mesh = new THREE.Mesh(geo, new THREE.MeshToonMaterial({ color }));
+      mesh.position.set(x, y, z); parent.add(mesh);
+      if (addOutline) mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 22), new THREE.LineBasicMaterial({ color: 0x0f172a })));
+      return mesh;
+    }
+
+    function createCartoonNPC(bodyColor, hairColor, hatColor = null) {
+      const g = new THREE.Group();
+      addToonMesh(g, new THREE.CylinderGeometry(0.3, 0.36, 0.95, 10), bodyColor, 0, 0.68, 0);
+      addToonMesh(g, new THREE.BoxGeometry(0.15, 0.52, 0.15), bodyColor, -0.38, 0.8, 0);
+      addToonMesh(g, new THREE.BoxGeometry(0.15, 0.52, 0.15), bodyColor, 0.38, 0.8, 0);
+      const head = addToonMesh(g, new THREE.SphereGeometry(0.3, 14, 12), 0xfde2c4, 0, 1.44, 0, false);
+      head.add(new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 12), new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.BackSide })));
+      if (hatColor) addToonMesh(g, new THREE.CylinderGeometry(0.31, 0.33, 0.16, 12), hatColor, 0, 1.68, 0);
+      else addToonMesh(g, new THREE.SphereGeometry(0.31, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), hairColor, 0, 1.48, -0.02, false);
+      [-0.1, 0.1].forEach(ex => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 10), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        eye.position.set(ex, 1.46, 0.25); g.add(eye);
+        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), new THREE.MeshBasicMaterial({ color: 0x0f172a }));
+        pupil.position.set(ex, 1.46, 0.3); g.add(pupil);
+      });
+      return g;
+    }
+
+    function createAirplaneSeat({ fabricColor = 0x1d4ed8, accentColor = 0x3b82f6, hasScreen = true, seatLabel = '' } = {}) {
+      const g = new THREE.Group();
+      addToonMesh(g, new THREE.BoxGeometry(0.06, 0.34, 0.44), 0x334155, -0.26, 0.17, -0.22);
+      addToonMesh(g, new THREE.BoxGeometry(0.06, 0.34, 0.44), 0x334155, 0.26, 0.17, -0.22);
+      addToonMesh(g, new THREE.BoxGeometry(0.58, 0.14, 0.5), fabricColor, 0, 0.44, -0.24);
+      const backrestPivot = new THREE.Group(); backrestPivot.position.set(0, 0.44, 0); g.add(backrestPivot);
+      addToonMesh(backrestPivot, new THREE.BoxGeometry(0.54, 0.88, 0.14), fabricColor, 0, 0.46, 0);
+      addToonMesh(backrestPivot, new THREE.BoxGeometry(0.08, 0.84, 0.18), accentColor, -0.29, 0.45, -0.02);
+      addToonMesh(backrestPivot, new THREE.BoxGeometry(0.08, 0.84, 0.18), accentColor, 0.29, 0.45, -0.02);
+      addToonMesh(backrestPivot, new THREE.BoxGeometry(0.46, 0.22, 0.16), 0xf8fafc, 0, 0.84, -0.02);
+      if (hasScreen) {
+        addToonMesh(backrestPivot, new THREE.BoxGeometry(0.42, 0.27, 0.03), 0x0f172a, 0, 0.66, 0.085);
+        const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.23), new THREE.MeshBasicMaterial({ map: createSignTexture('✈ TRAVELLER', seatLabel ? `SEAT ${seatLabel}` : 'IFE', '#0f172a', '#2563eb') }));
+        scr.position.set(0, 0.66, 0.105); backrestPivot.add(scr);
+      }
+      [-0.32, 0.32].forEach(ax => addToonMesh(g, new THREE.BoxGeometry(0.07, 0.06, 0.46), 0x1e293b, ax, 0.66, -0.22));
+      g.userData.backrestPivot = backrestPivot;
+      return g;
+    }
+
+    // =========================================================
+    // 5. 3D FLIGHT ENGINE
+    // =========================================================
+    const flight3D = { active: false, inited: false, scene: null, camera: null, renderer: null, animId: null, clock: null, toCityId: 'tokyo', phase: 'walk_gate', ticketChecked: false, beltFastened: false, tableUnfolded: false, selectedMeal: null, walkPos: { x: 0.85, z: 12.2 }, keys: {}, joy: { x: 0, y: 0 }, drag: { active: false, lastX: 0 }, yaw: 0, pitch: -0.04, targetYaw: 0, progress: 0, bonusStam: 0, bonusSat: 0, clouds: [], trayTable: null, mealFoodGroup: null, foilLid: null, gateGroup: null, gateBarrier: null, scannerLamp: null, seatMarker: null, beltSignMesh: null, frontSeatPivot: null, unrulyAngerSign: null };
+
+    function buildDetailed3DMeal(mealObj) {
+      while (flight3D.mealFoodGroup.children.length > 0) flight3D.mealFoodGroup.remove(flight3D.mealFoodGroup.children[0]);
+      const fg = flight3D.mealFoodGroup;
+      addToonMesh(fg, new THREE.BoxGeometry(0.48, 0.025, 0.32), 0x1e293b, 0, 0, 0);
+      addToonMesh(fg, new THREE.CylinderGeometry(0.042, 0.034, 0.1, 12), mealObj.drinkCol, 0.16, 0.065, -0.08);
+      addToonMesh(fg, new THREE.BoxGeometry(0.24, 0.055, 0.18), 0xffffff, -0.07, 0.042, 0.03);
+      addToonMesh(fg, new THREE.BoxGeometry(0.21, 0.035, 0.15), 0xfef08a, -0.07, 0.065, 0.03, false);
+      flight3D.foilLid = addToonMesh(fg, new THREE.BoxGeometry(0.248, 0.012, 0.188), 0xe2e8f0, -0.07, 0.096, 0.03);
+    }
+
+    function initFlight3DScene() {
+      if (flight3D.inited) return;
+      const wrap = document.getElementById('flight3d-canvas-wrap'), w = wrap.clientWidth || 400, h = wrap.clientHeight || 720;
+      const scene = new THREE.Scene(); scene.background = new THREE.Color(0x38bdf8);
+      const camera = new THREE.PerspectiveCamera(68, w / h, 0.05, 120); camera.rotation.order = 'YXZ';
+      const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setSize(w, h); renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      wrap.innerHTML = ''; wrap.appendChild(renderer.domElement);
+      scene.add(new THREE.AmbientLight(0xffffff, 0.9));
+
+      const gateGroup = new THREE.Group(); scene.add(gateGroup); flight3D.gateGroup = gateGroup;
+      addToonMesh(gateGroup, new THREE.BoxGeometry(5.8, 0.14, 11.2), 0xe2e8f0, 0.85, -0.07, 8.2, false);
+      addToonMesh(gateGroup, new THREE.BoxGeometry(1.4, 0.15, 11.0), 0x2563eb, 0.85, -0.06, 8.2, false);
+      addToonMesh(gateGroup, new THREE.BoxGeometry(1.1, 1.05, 0.9), 0x1e293b, -0.4, 0.52, 8.4);
+      flight3D.scannerLamp = addToonMesh(gateGroup, new THREE.SphereGeometry(0.09, 10, 8), 0xef4444, -0.1, 1.22, 8.4, false);
+      flight3D.gateBarrier = addToonMesh(gateGroup, new THREE.BoxGeometry(1.9, 0.14, 0.12), 0xef4444, 0.85, 0.95, 8.2);
+
+      const cabin = new THREE.Group(); scene.add(cabin);
+      addToonMesh(cabin, new THREE.BoxGeometry(3.8, 0.12, 10), 0x1e3a8a, 0.35, -0.06, -1.8, false);
+      addToonMesh(cabin, new THREE.BoxGeometry(3.8, 0.2, 10), 0xf1f5f9, 0.35, 2.38, -1.8, false);
+      flight3D.beltSignMesh = addToonMesh(cabin, new THREE.BoxGeometry(0.55, 0.16, 0.14), 0xef4444, -0.75, 2.15, -0.82, false);
+
+      const seat11A = createAirplaneSeat({ seatLabel: '12A' }); seat11A.position.set(-0.75, 0, -0.82); cabin.add(seat11A);
+      flight3D.frontSeatPivot = seat11A.userData.backrestPivot;
+      const trayPivot = new THREE.Group(); trayPivot.position.set(0, 0.34, 0.11);
+      addToonMesh(trayPivot, new THREE.BoxGeometry(0.56, 0.035, 0.38), 0xf8fafc, 0, 0, 0.19);
+      trayPivot.rotation.x = -Math.PI / 2; flight3D.frontSeatPivot.add(trayPivot); flight3D.trayTable = trayPivot;
+      const mealFoodGroup = new THREE.Group(); mealFoodGroup.position.set(0, 0.03, 0.19); mealFoodGroup.visible = false;
+      trayPivot.add(mealFoodGroup); flight3D.mealFoodGroup = mealFoodGroup;
+
+      [0.35, -0.82, -2.05].forEach(rz => {
+        const sB = createAirplaneSeat({ hasScreen: rz < 0 }); sB.position.set(-0.02, 0, rz); cabin.add(sB);
+        const sC = createAirplaneSeat({ hasScreen: rz < 0 }); sC.position.set(1.75, 0, rz); cabin.add(sC);
+      });
+      const seat12A = createAirplaneSeat({ fabricColor: 0x2563eb, hasScreen: false }); seat12A.position.set(-0.75, 0, 0.35); cabin.add(seat12A);
+
+      const unruly = createCartoonNPC(0xef4444, 0x1e293b); unruly.position.set(-0.75, 0.2, -1.06); unruly.rotation.y = Math.PI; cabin.add(unruly);
+      const angerSign = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.45), new THREE.MeshBasicMaterial({ map: createSignTexture('💢 진상 승객', '등받이 끝까지 젖힘!', '#fee2e2', '#dc2626'), side: THREE.DoubleSide }));
+      angerSign.position.set(-0.75, 1.85, -1.0); angerSign.visible = false; cabin.add(angerSign); flight3D.unrulyAngerSign = angerSign;
+      flight3D.seatMarker = addToonMesh(cabin, new THREE.OctahedronGeometry(0.18, 0), 0xfacc15, -0.75, 1.55, 0.15, false);
+
+      flight3D.clouds = [];
+      for (let i = 0; i < 14; i++) flight3D.clouds.push(addToonMesh(scene, new THREE.SphereGeometry(1.4, 10, 8), 0xffffff, -6 - Math.random() * 24, -2 + Math.random() * 8, -45 + Math.random() * 70, false));
+
+      const shell = document.getElementById('flight3d-shell'), jz = document.getElementById('flight-joy-zone'), jk = document.getElementById('flight-joy-knob');
+      window.addEventListener('keydown', e => { if (flight3D.active) { flight3D.keys[e.code] = true; if ((e.code === 'Space' || e.code === 'KeyE') && (flight3D.phase === 'walk_gate' || flight3D.phase === 'walk_bridge')) triggerFlightWalkAction(); } });
+      window.addEventListener('keyup', e => { flight3D.keys[e.code] = false; });
+      shell.addEventListener('pointerdown', e => { if (!flight3D.active || e.target.closest('button') || e.target.closest('.joystick-zone')) return; flight3D.drag.active = true; flight3D.drag.lastX = e.clientX; });
+      window.addEventListener('pointermove', e => { if (!flight3D.active || !flight3D.drag.active) return; flight3D.targetYaw = Math.max(-1.4, Math.min(1.4, flight3D.targetYaw - (e.clientX - flight3D.drag.lastX) * 0.006)); flight3D.drag.lastX = e.clientX; });
+      window.addEventListener('pointerup', () => { flight3D.drag.active = false; });
+      let jId = null;
+      const updJ = (cx, cy) => { const r = jz.getBoundingClientRect(), maxR = 36; let dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2); const d = Math.hypot(dx, dy); if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; } jk.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`; flight3D.joy.x = dx / maxR; flight3D.joy.y = dy / maxR; };
+      jz.addEventListener('pointerdown', e => { e.stopPropagation(); jId = e.pointerId; jz.setPointerCapture(e.pointerId); updJ(e.clientX, e.clientY); });
+      jz.addEventListener('pointermove', e => { if (e.pointerId === jId) updJ(e.clientX, e.clientY); });
+      const rstJ = e => { if (e.pointerId !== jId) return; jId = null; flight3D.joy.x = 0; flight3D.joy.y = 0; jk.style.transform = 'translate(-50%, -50%)'; };
+      jz.addEventListener('pointerup', rstJ); jz.addEventListener('pointercancel', rstJ);
+      flight3D.scene = scene; flight3D.camera = camera; flight3D.renderer = renderer; flight3D.clock = new THREE.Clock(); flight3D.inited = true;
+    }
+
+    function openFlight3D({ fromLabel, toCityId }) {
+      try {
+        document.getElementById('flight3d-overlay').classList.add('active'); initFlight3DScene();
+        const dest = CITIES[toCityId];
+        flight3D.active = true; flight3D.toCityId = toCityId; flight3D.phase = 'walk_gate';
+        flight3D.ticketChecked = false; flight3D.beltFastened = false; flight3D.tableUnfolded = false;
+        flight3D.walkPos = { x: 0.85, z: 12.2 }; flight3D.yaw = 0; flight3D.targetYaw = 0; flight3D.pitch = -0.04;
+        flight3D.progress = 0; flight3D.bonusStam = 0; flight3D.bonusSat = 0;
+        flight3D.gateGroup.visible = true; flight3D.gateBarrier.position.y = 0.95; flight3D.seatMarker.visible = true;
+        flight3D.frontSeatPivot.rotation.x = 0; flight3D.unrulyAngerSign.visible = false;
+        flight3D.trayTable.rotation.x = -Math.PI / 2; flight3D.mealFoodGroup.visible = false;
+        document.getElementById('flight-from-code').textContent = fromLabel;
+        document.getElementById('flight-to-code').textContent = `${dest.code} ${dest.name}`;
+        updateBeltBadge(false); SFX.chime();
+        renderFlightControls(); flight3D.clock.start(); loopFlight3D();
+      } catch (e) { finishFlight3D(true); }
+    }
+
+    function updateBeltBadge(f) { const b = document.getElementById('flight-belt-badge'); b.className = 'belt-indicator' + (f ? ' fastened' : ''); b.textContent = f ? '🔒 벨트 착용' : '🔓 벨트 해제'; }
+    function showFlightStamp(t, type = 'right') { const el = document.getElementById('flight-stamp-banner'); el.textContent = t; el.className = `stamp3d show ${type}`; clearTimeout(window.__fsT); window.__fsT = setTimeout(() => { el.className = 'stamp3d'; }, 1500); }
+    function triggerFlightWalkAction() {
+      if (flight3D.phase === 'walk_gate' && flight3D.walkPos.z <= 9.8) { SFX.scan(); flight3D.ticketChecked = true; flight3D.phase = 'walk_bridge'; flight3D.scannerLamp.material.color.setHex(0x22c55e); showFlightStamp('티켓 스캔 완료! 🎫'); }
+      else if (flight3D.phase === 'walk_bridge' && flight3D.walkPos.z <= 1.9) { SFX.buckle(); flight3D.phase = 'seated_unbelted'; flight3D.gateGroup.visible = false; flight3D.seatMarker.visible = false; renderFlightControls(); }
+    }
+    function renderFlightControls() {
+      const wc = document.getElementById('flight-walk-controls'), sp = document.getElementById('flight-controls-panel');
+      if (flight3D.phase === 'walk_gate' || flight3D.phase === 'walk_bridge') { wc.style.display = 'flex'; sp.style.display = 'none'; return; }
+      wc.style.display = 'none'; sp.style.display = 'flex';
+      if (flight3D.phase === 'seated_unbelted') sp.innerHTML = `<button class="btn-flight-main orange" onclick="fastenSeatbelt()">🔒 안전벨트 착용하기 (필수)</button>`;
+      else if (flight3D.phase === 'belted_ready') sp.innerHTML = `<button class="btn-flight-main green" onclick="flightBuckleAndTakeoff()">🛫 이륙 시작하기</button>`;
+      else if (flight3D.phase === 'takeoff') sp.innerHTML = `<button class="btn-flight-main" disabled>🛫 이륙 중...</button>`;
+      else if (flight3D.phase === 'unruly_event') sp.innerHTML = `<button class="btn-flight-main green" onclick="handleUnruly('call_crew')">🛎️ 승무원 호출 버튼 누르기</button><button class="btn-flight-main red" onclick="handleUnruly('fight')">🗣️ 직접 따지기</button>`;
+      else if (flight3D.phase === 'cruising') sp.innerHTML = `<button class="btn-flight-main" onclick="callFlightMeal()">🍽️ 기내식 주문하기</button>`;
+      else if (flight3D.phase === 'meal_select') sp.innerHTML = `<div class="meal-chooser">${INFLIGHT_MEALS.map((m, i) => `<button class="meal-btn" onclick="selectInflightMeal(${i})"><span>${m.icon} ${m.name}</span><span>${m.sub}</span></button>`).join('')}</div>`;
+      else if (flight3D.phase === 'meal_unfold') sp.innerHTML = `<button class="btn-flight-main blue" onclick="unfoldSeatTable()">📋 앞좌석 뒤 테이블 펼치기</button>`;
+      else if (flight3D.phase === 'meal_foil') sp.innerHTML = `<button class="btn-flight-main orange" onclick="openMealFoil()">✨ 호일 뚜껑 열기</button>`;
+      else if (flight3D.phase === 'meal_eat') sp.innerHTML = `<button class="btn-flight-main" onclick="takeMealBite()">🍴 기내식 맛있게 먹기</button>`;
+      else if (flight3D.phase === 'landing') sp.innerHTML = `<button class="btn-flight-main" disabled>🛬 착륙 중...</button>`;
+      else sp.innerHTML = `<button class="btn-flight-main green" onclick="finishFlight3D(false)">🛬 비행기에서 내려 택시 타러 가기 🚕</button>`;
+    }
+    function fastenSeatbelt() { SFX.buckle(); flight3D.beltFastened = true; flight3D.phase = 'belted_ready'; updateBeltBadge(true); renderFlightControls(); }
+    function flightBuckleAndTakeoff() { SFX.takeoff(); flight3D.phase = 'takeoff'; renderFlightControls(); }
+    function handleUnruly(c) { if (c === 'call_crew') { SFX.right(); flight3D.bonusSat += 10; } else { SFX.wrong(); flight3D.bonusStam -= 8; } flight3D.unrulyAngerSign.visible = false; flight3D.phase = 'cruising'; renderFlightControls(); }
+    function callFlightMeal() { SFX.chime(); flight3D.phase = 'meal_select'; renderFlightControls(); }
+    function selectInflightMeal(i) { SFX.coin(); flight3D.selectedMeal = INFLIGHT_MEALS[i]; buildDetailed3DMeal(flight3D.selectedMeal); flight3D.phase = 'meal_unfold'; flight3D.pitch = -0.35; renderFlightControls(); }
+    function unfoldSeatTable() { SFX.tableFold(); flight3D.tableUnfolded = true; flight3D.phase = 'meal_foil'; setTimeout(() => { flight3D.mealFoodGroup.visible = true; }, 220); renderFlightControls(); }
+    function openMealFoil() { SFX.buckle(); if (flight3D.foilLid) flight3D.foilLid.visible = false; flight3D.phase = 'meal_eat'; renderFlightControls(); }
+    function takeMealBite() { SFX.eat(); flight3D.bonusStam += flight3D.selectedMeal.stam; flight3D.bonusSat += flight3D.selectedMeal.sat; flight3D.mealFoodGroup.visible = false; flight3D.tableUnfolded = false; flight3D.phase = 'landing'; flight3D.pitch = -0.05; renderFlightControls(); }
+    function finishFlight3D(skipped) { flight3D.active = false; if (flight3D.animId) cancelAnimationFrame(flight3D.animId); document.getElementById('flight3d-overlay').classList.remove('active'); if (!skipped) { state.stamina = Math.min(100, state.stamina + flight3D.bonusStam); state.satisfaction += flight3D.bonusSat; } openAirportTaxiChoice(); }
+
+    function loopFlight3D() {
+      if (!flight3D.active) return;
+      flight3D.animId = requestAnimationFrame(loopFlight3D);
+      const dt = Math.min(0.05, flight3D.clock.getDelta());
+      flight3D.yaw += (flight3D.targetYaw - flight3D.yaw) * Math.min(1, dt * 6);
+      if (flight3D.phase === 'walk_gate' || flight3D.phase === 'walk_bridge') {
+        let fwd = -flight3D.joy.y, right = flight3D.joy.x;
+        if (flight3D.keys['KeyW'] || flight3D.keys['ArrowUp']) fwd += 1;
+        if (flight3D.keys['KeyS'] || flight3D.keys['ArrowDown']) fwd -= 1;
+        if (Math.hypot(fwd, right) > 0.08) {
+          const sinY = Math.sin(flight3D.yaw), cosY = Math.cos(flight3D.yaw);
+          flight3D.walkPos.z = Math.max(flight3D.ticketChecked ? -0.1 : 8.7, Math.min(13.0, flight3D.walkPos.z + (-cosY * fwd - sinY * right) * 3.4 * dt));
+        }
+        flight3D.gateBarrier.position.y += ((flight3D.ticketChecked ? 2.6 : 0.95) - flight3D.gateBarrier.position.y) * Math.min(1, dt * 6);
+        flight3D.camera.position.set(flight3D.walkPos.x, 1.56, flight3D.walkPos.z); flight3D.camera.rotation.y = flight3D.yaw;
+        const wBtn = document.getElementById('btn-flight-walk-act');
+        if (flight3D.phase === 'walk_gate') { wBtn.disabled = flight3D.walkPos.z > 9.8; wBtn.textContent = wBtn.disabled ? '게이트로 걸어가세요' : '🎫 바코드 스캔'; }
+        else { wBtn.disabled = flight3D.walkPos.z > 1.9; wBtn.textContent = wBtn.disabled ? '탑승교 걷는 중...' : '💺 12A 좌석 착석'; }
+        flight3D.renderer.render(flight3D.scene, flight3D.camera); return;
+      }
+      flight3D.frontSeatPivot.rotation.x += (((flight3D.phase === 'unruly_event') ? 0.36 : 0) - flight3D.frontSeatPivot.rotation.x) * Math.min(1, dt * 5);
+      if (flight3D.phase === 'takeoff') { flight3D.progress = Math.min(35, flight3D.progress + dt * 16); if (flight3D.progress >= 35) { flight3D.phase = 'unruly_event'; flight3D.unrulyAngerSign.visible = true; SFX.wrong(); renderFlightControls(); } }
+      else if (flight3D.phase === 'landing') { flight3D.progress = Math.min(100, flight3D.progress + dt * 18); if (flight3D.progress >= 100) { flight3D.phase = 'arrived'; SFX.right(); renderFlightControls(); } }
+      flight3D.clouds.forEach(c => { c.position.z += 20 * dt; if (c.position.z > 25) c.position.z = -45; });
+      flight3D.trayTable.rotation.x += ((flight3D.tableUnfolded ? 0 : -Math.PI / 2) - flight3D.trayTable.rotation.x) * Math.min(1, dt * 8);
+      flight3D.camera.position.set(-0.75, 1.18, 0.15); flight3D.camera.rotation.y = flight3D.yaw; flight3D.camera.rotation.x = flight3D.pitch;
+      document.getElementById('flight-prog-fill').style.width = `${Math.round(flight3D.progress)}%`;
+      flight3D.renderer.render(flight3D.scene, flight3D.camera);
+    }
+
+    // =========================================================
+    // 6. 3D TAXI RIDE ENGINE
+    // =========================================================
+    const taxi3D = { active: false, inited: false, scene: null, camera: null, renderer: null, animId: null, clock: null, progress: 0, baseFare: 12000, onArrive: null, arrived: false, roadProps: [], roadStripes: [], carBodyMesh: null };
+    function initTaxi3DScene() {
+      if (taxi3D.inited) return;
+      const wrap = document.getElementById('taxi3d-canvas-wrap'), w = wrap.clientWidth || 400, h = wrap.clientHeight || 720;
+      const scene = new THREE.Scene(); scene.background = new THREE.Color(0x7dd3fc);
+      const camera = new THREE.PerspectiveCamera(68, w / h, 0.08, 90); camera.rotation.order = 'YXZ';
+      const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setSize(w, h); renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      wrap.innerHTML = ''; wrap.appendChild(renderer.domElement);
+      scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+      addToonMesh(scene, new THREE.BoxGeometry(1.75, 0.45, 0.55), 0x1e293b, 0, 0.72, -1.15);
+      taxi3D.carBodyMesh = addToonMesh(scene, new THREE.BoxGeometry(1.68, 0.25, 1.1), 0xf97316, 0, 0.65, -1.85);
+      const road = new THREE.Mesh(new THREE.PlaneGeometry(14, 140), new THREE.MeshToonMaterial({ color: 0x334155 })); road.rotation.x = -Math.PI / 2; road.position.set(0, 0, -50); scene.add(road);
+      taxi3D.roadStripes = []; for (let z = 0; z >= -90; z -= 6) { const s = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 2.6), new THREE.MeshBasicMaterial({ color: 0xfacc15 })); s.rotation.x = -Math.PI / 2; s.position.set(0, 0.02, z); scene.add(s); taxi3D.roadStripes.push(s); }
+      taxi3D.roadProps = []; for (let i = 0; i < 16; i++) taxi3D.roadProps.push(addToonMesh(scene, new THREE.BoxGeometry(3.5, 5, 3.5), [0xfef3c7, 0xe0f2fe, 0xfce7f3][i % 3], (i % 2 ? 1 : -1) * 10, 2.5, -i * 5.5));
+      taxi3D.scene = scene; taxi3D.camera = camera; taxi3D.renderer = renderer; taxi3D.clock = new THREE.Clock(); taxi3D.inited = true;
+    }
+    function openTaxi3D({ fromLabel, toLabel, fare, onArrive }) {
+      try {
+        document.getElementById('taxi3d-overlay').classList.add('active'); initTaxi3DScene();
+        taxi3D.active = true; taxi3D.progress = 0; taxi3D.arrived = false; taxi3D.baseFare = fare; taxi3D.onArrive = onArrive;
+        document.getElementById('taxi-from-label').textContent = fromLabel; document.getElementById('taxi-to-label').textContent = toLabel;
+        document.getElementById('taxi-controls-panel').innerHTML = `<button class="btn-flight-main" disabled>🚕 이동 중...</button>`;
+        SFX.horn(); taxi3D.clock.start(); loopTaxi3D();
+      } catch (e) { document.getElementById('taxi3d-overlay').classList.remove('active'); if (onArrive) onArrive(); }
+    }
+    function finishTaxi3D() { taxi3D.active = false; if (taxi3D.animId) cancelAnimationFrame(taxi3D.animId); document.getElementById('taxi3d-overlay').classList.remove('active'); if (taxi3D.onArrive) { const cb = taxi3D.onArrive; taxi3D.onArrive = null; cb(); } }
+    function loopTaxi3D() {
+      if (!taxi3D.active) return;
+      taxi3D.animId = requestAnimationFrame(loopTaxi3D);
+      const dt = Math.min(0.05, taxi3D.clock.getDelta());
+      if (!taxi3D.arrived) {
+        taxi3D.progress = Math.min(100, taxi3D.progress + dt * 32);
+        taxi3D.roadStripes.forEach(s => { s.position.z += 22 * dt; if (s.position.z > 4) s.position.z -= 96; });
+        taxi3D.roadProps.forEach(p => { p.position.z += 22 * dt; if (p.position.z > 8) p.position.z -= 90; });
+        document.getElementById('taxi-prog-fill').style.width = `${Math.round(taxi3D.progress)}%`;
+        if (taxi3D.progress >= 100) { taxi3D.arrived = true; SFX.right(); document.getElementById('taxi-controls-panel').innerHTML = `<button class="btn-flight-main green" onclick="finishTaxi3D()">🚪 택시에서 내리기</button>`; }
+      }
+      taxi3D.camera.position.set(0.32, 1.18, 0.45); taxi3D.renderer.render(taxi3D.scene, taxi3D.camera);
+    }
+
+    // =========================================================
+    // 7. 3D HOTEL ENGINE (1F LOBBY -> ELEVATOR -> 5F ROOM & BATHROOM)
+    // =========================================================
+    const hotel3D = { active: false, inited: false, scene: null, stageGroup: null, ambient: null, camera: null, renderer: null, animId: null, clock: null, hotelName: '호텔', isNightSleep: false, stamBonus: 25, satBonus: 10, stage: 'lobby', hasKey: false, doorOpened: false, lightsOn: false, sleeping: false, pos: { x: 0, z: 5.2 }, yaw: 0, pitch: -0.04, keys: {}, joy: { x: 0, y: 0 }, drag: { active: false, lastX: 0 }, missions: [false, false, false, false, false, false], activeZone: null, interactables: [], roomDoor: null, ceilingLamp: null };
+    function initHotel3DCore() {
+      if (hotel3D.inited) return;
+      const wrap = document.getElementById('hotel3d-canvas-wrap'), w = wrap.clientWidth || 400, h = wrap.clientHeight || 720;
+      const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0f172a);
+      const camera = new THREE.PerspectiveCamera(66, w / h, 0.08, 60); camera.rotation.order = 'YXZ';
+      const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setSize(w, h); renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      wrap.innerHTML = ''; wrap.appendChild(renderer.domElement);
+      const ambient = new THREE.AmbientLight(0xfffbeb, 0.9); scene.add(ambient);
+      const shell = document.getElementById('hotel3d-shell'), jz = document.getElementById('hotel-joy-zone'), jk = document.getElementById('hotel-joy-knob');
+      window.addEventListener('keydown', e => { if (hotel3D.active) { hotel3D.keys[e.code] = true; if (e.code === 'Space' || e.code === 'KeyE') triggerHotel3DInteract(); } });
+      window.addEventListener('keyup', e => { hotel3D.keys[e.code] = false; });
+      shell.addEventListener('pointerdown', e => { if (!hotel3D.active || e.target.closest('.joystick-zone') || e.target.closest('button')) return; hotel3D.drag.active = true; hotel3D.drag.lastX = e.clientX; });
+      window.addEventListener('pointermove', e => { if (!hotel3D.active || !hotel3D.drag.active) return; hotel3D.yaw -= (e.clientX - hotel3D.drag.lastX) * 0.0055; hotel3D.drag.lastX = e.clientX; });
+      window.addEventListener('pointerup', () => { hotel3D.drag.active = false; });
+      let jId = null;
+      const updJ = (cx, cy) => { const r = jz.getBoundingClientRect(), maxR = 36; let dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2); const d = Math.hypot(dx, dy); if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; } jk.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`; hotel3D.joy.x = dx / maxR; hotel3D.joy.y = dy / maxR; };
+      jz.addEventListener('pointerdown', e => { e.stopPropagation(); jId = e.pointerId; jz.setPointerCapture(e.pointerId); updJ(e.clientX, e.clientY); });
+      jz.addEventListener('pointermove', e => { if (e.pointerId === jId) updJ(e.clientX, e.clientY); });
+      const rstJ = e => { if (e.pointerId !== jId) return; jId = null; hotel3D.joy.x = 0; hotel3D.joy.y = 0; jk.style.transform = 'translate(-50%, -50%)'; };
+      jz.addEventListener('pointerup', rstJ); jz.addEventListener('pointercancel', rstJ);
+      hotel3D.scene = scene; hotel3D.ambient = ambient; hotel3D.camera = camera; hotel3D.renderer = renderer; hotel3D.clock = new THREE.Clock(); hotel3D.inited = true;
+    }
+
+    function buildHotelStage(stage) {
+      if (hotel3D.stageGroup) hotel3D.scene.remove(hotel3D.stageGroup);
+      const sg = new THREE.Group(); hotel3D.stageGroup = sg; hotel3D.scene.add(sg); hotel3D.stage = stage;
+      if (stage === 'lobby') {
+        hotel3D.ambient.intensity = 0.92;
+        document.getElementById('hotel-hud-title').textContent = `🏨 1F ${hotel3D.hotelName} 로비`;
+        addToonMesh(sg, new THREE.BoxGeometry(10, 0.14, 14), 0xfef3c7, 0, -0.07, 0, false);
+        addToonMesh(sg, new THREE.BoxGeometry(2.6, 1.1, 1.1), 0x78350f, -2.5, 0.55, 0.5);
+        const clerk = createCartoonNPC(0x1d4ed8, 0x1e293b); clerk.position.set(-2.5, 0, -0.35); sg.add(clerk);
+        addToonMesh(sg, new THREE.BoxGeometry(2.2, 2.5, 0.25), 0x94a3b8, 2.2, 1.25, -6.2);
+        hotel3D.pos = { x: 0, z: 5.0 }; hotel3D.yaw = 0;
+        hotel3D.interactables = [{ id: 'get_key', x: -1.8, z: 1.6, radius: 2.2, label: '🔑 502호 열쇠 받기' }, { id: 'enter_elev', x: 2.2, z: -4.4, radius: 2.3, label: '🛗 엘리베이터 타기' }];
+      } else if (stage === 'elevator') {
+        hotel3D.ambient.intensity = 0.85;
+        addToonMesh(sg, new THREE.BoxGeometry(2.6, 2.6, 2.6), 0x475569, 0, 1.3, 0, false);
+        hotel3D.pos = { x: 0, z: 0.4 }; hotel3D.yaw = 0; hotel3D.interactables = [];
+        document.getElementById('hotel-walk-controls').style.display = 'none';
+        document.getElementById('elevator-panel').style.display = 'block';
+        document.getElementById('elev-display').textContent = '1F';
+      } else {
+        hotel3D.ambient.intensity = hotel3D.lightsOn ? 0.92 : 0.22;
+        document.getElementById('hotel-hud-title').textContent = '🚪 5F 502호 객실';
+        addToonMesh(sg, new THREE.BoxGeometry(8.4, 0.14, 8.4), 0x92400e, 0, -0.07, -0.1, false);
+        hotel3D.roomDoor = addToonMesh(sg, new THREE.BoxGeometry(1.3, 2.3, 0.12), 0x78350f, 0, 1.15, 4.0);
+        addToonMesh(sg, new THREE.BoxGeometry(0.24, 0.36, 0.08), 0xfacc15, 1.1, 1.35, 3.85);
+        hotel3D.ceilingLamp = addToonMesh(sg, new THREE.CylinderGeometry(0.45, 0.45, 0.1, 12), 0x64748b, 0, 3.08, 0, false);
+        addToonMesh(sg, new THREE.BoxGeometry(2.6, 0.16, 4.8), 0xe0f2fe, 2.75, -0.04, -1.4, false);
+        addToonMesh(sg, new THREE.BoxGeometry(0.48, 0.42, 0.56), 0xffffff, 3.55, 0.21, -0.2);
+        addToonMesh(sg, new THREE.BoxGeometry(2.3, 0.45, 2.7), 0x78350f, -2.2, 0.22, -1.6);
+        addToonMesh(sg, new THREE.BoxGeometry(2.15, 0.34, 2.55), 0xffffff, -2.2, 0.58, -1.6);
+        hotel3D.pos = { x: 0, z: 6.2 }; hotel3D.yaw = 0;
+        document.getElementById('elevator-panel').style.display = 'none';
+        document.getElementById('hotel-walk-controls').style.display = 'flex';
+        hotel3D.interactables = [
+          { id: 'open_door', x: 0, z: 4.8, radius: 1.9, label: '🔑 502호 문 열기' },
+          { id: 'light_switch', x: 0.8, z: 3.1, radius: 1.8, label: '💡 객실 불 켜기' },
+          { id: 'use_bathroom', x: 2.4, z: -0.8, radius: 2.2, label: '🚽 화장실 이용하기' },
+          { id: 'sleep_bed', x: -1.2, z: -1.4, radius: 2.3, label: '🛏️ 침대에 누워서 자기' }
+        ];
+      }
+    }
+
+    function openHotel3D({ hotelName, isNightSleep, stamBonus, satBonus }) {
+      try {
+        document.getElementById('hotel3d-overlay').classList.add('active'); initHotel3DCore();
+        hotel3D.active = true; hotel3D.hotelName = hotelName; hotel3D.isNightSleep = isNightSleep; hotel3D.stamBonus = stamBonus; hotel3D.satBonus = satBonus;
+        hotel3D.hasKey = false; hotel3D.doorOpened = false; hotel3D.lightsOn = false; hotel3D.sleeping = false; hotel3D.missions = [false, false, false, false, false, false];
+        document.getElementById('hotel-sleep-curtain').classList.remove('sleeping');
+        document.getElementById('btn-wake-up').style.display = 'none';
+        document.getElementById('hotel-walk-controls').style.display = 'flex';
+        document.getElementById('elevator-panel').style.display = 'none';
+        buildHotelStage('lobby'); updateHotel3DMissions(); hotel3D.clock.start(); loopHotel3D();
+      } catch (e) { finishHotel3D(true); }
+    }
+    function updateHotel3DMissions() {
+      const list = ['1. 1층 열쇠 받기', '2. 엘리베이터 5F 이동', '3. 502호 문 열기', '4. 객실 불 켜기', '5. 3D 화장실 이용', '6. 침대 수면 후 출발'];
+      document.getElementById('hotel-mission-prog').textContent = `${hotel3D.missions.filter(Boolean).length} / 6`;
+      list.forEach((t, i) => { const el = document.getElementById(`hm-${i + 1}`); el.className = 'mission-item' + (hotel3D.missions[i] ? ' done' : ''); el.textContent = (hotel3D.missions[i] ? '✅ ' : '⬜ ') + t; });
+    }
+    function pressElevatorFloor(f) {
+      if (f !== 5) { SFX.wrong(); return; }
+      SFX.chime(); let cur = 1;
+      const tm = setInterval(() => {
+        cur++; document.getElementById('elev-display').textContent = `${cur}F ▲`;
+        if (cur >= 5) { clearInterval(tm); SFX.right(); hotel3D.missions[1] = true; updateHotel3DMissions(); setTimeout(() => buildHotelStage('room'), 450); }
+      }, 280);
+    }
+    function triggerHotel3DInteract() {
+      if (!hotel3D.activeZone || hotel3D.sleeping) return;
+      const z = hotel3D.activeZone.id;
+      if (z === 'get_key') { SFX.coin(); hotel3D.hasKey = true; hotel3D.missions[0] = true; }
+      else if (z === 'enter_elev') { if (!hotel3D.hasKey) { SFX.wrong(); return; } SFX.buckle(); buildHotelStage('elevator'); }
+      else if (z === 'open_door') { SFX.scan(); hotel3D.doorOpened = true; hotel3D.missions[2] = true; }
+      else if (z === 'light_switch') { SFX.buckle(); hotel3D.lightsOn = true; hotel3D.missions[3] = true; hotel3D.ambient.intensity = 0.94; if (hotel3D.ceilingLamp) hotel3D.ceilingLamp.material.color.setHex(0xfef08a); }
+      else if (z === 'use_bathroom') { SFX.splash(); hotel3D.missions[4] = true; }
+      else if (z === 'sleep_bed') {
+        hotel3D.missions[5] = true; hotel3D.sleeping = true; updateHotel3DMissions(); SFX.lullaby();
+        document.getElementById('hotel-walk-controls').style.display = 'none';
+        document.getElementById('hotel-sleep-curtain').classList.add('sleeping');
+        setTimeout(() => { document.getElementById('sleep-title').textContent = '☀️ 상쾌한 아침이 밝았습니다!'; document.getElementById('btn-wake-up').style.display = 'block'; }, 1000);
+        return;
+      }
+      updateHotel3DMissions();
+    }
+    function finishHotel3D() {
+      hotel3D.active = false; if (hotel3D.animId) cancelAnimationFrame(hotel3D.animId);
+      document.getElementById('hotel3d-overlay').classList.remove('active');
+      state.stamina = Math.min(100, state.stamina + hotel3D.stamBonus); state.satisfaction += hotel3D.satBonus;
+      if (hotel3D.isNightSleep) { state.day += 1; state.currentLocation = '호텔'; }
+      render();
+    }
+    function loopHotel3D() {
+      if (!hotel3D.active) return;
+      hotel3D.animId = requestAnimationFrame(loopHotel3D);
+      const dt = Math.min(0.05, hotel3D.clock.getDelta());
+      if (hotel3D.stage !== 'elevator' && !hotel3D.sleeping) {
+        let fwd = -hotel3D.joy.y, right = hotel3D.joy.x;
+        if (hotel3D.keys['KeyW'] || hotel3D.keys['ArrowUp']) fwd += 1;
+        if (hotel3D.keys['KeyS'] || hotel3D.keys['ArrowDown']) fwd -= 1;
+        if (hotel3D.keys['KeyD']) right += 1; if (hotel3D.keys['KeyA']) right -= 1;
+        if (Math.hypot(fwd, right) > 0.08) {
+          const len = Math.max(1, Math.hypot(fwd, right)); fwd /= len; right /= len;
+          const sinY = Math.sin(hotel3D.yaw), cosY = Math.cos(hotel3D.yaw);
+          hotel3D.pos.x = Math.max(-3.4, Math.min(3.4, hotel3D.pos.x + (-sinY * fwd + cosY * right) * 3.4 * dt));
+          const minZ = (hotel3D.stage === 'room' && !hotel3D.doorOpened) ? 4.4 : -3.4;
+          hotel3D.pos.z = Math.max(minZ, Math.min(6.6, hotel3D.pos.z + (-cosY * fwd - sinY * right) * 3.4 * dt));
+        }
+        hotel3D.camera.position.set(hotel3D.pos.x, 1.56, hotel3D.pos.z); hotel3D.camera.rotation.y = hotel3D.yaw;
+      }
+      if (hotel3D.stage === 'room' && hotel3D.roomDoor) hotel3D.roomDoor.position.x += ((hotel3D.doorOpened ? -1.25 : 0) - hotel3D.roomDoor.position.x) * Math.min(1, dt * 6);
+      if (hotel3D.stage !== 'elevator') {
+        let found = null;
+        for (const z of hotel3D.interactables) {
+          if ((z.id === 'open_door' && hotel3D.doorOpened) || (z.id === 'light_switch' && hotel3D.lightsOn)) continue;
+          if (Math.hypot(hotel3D.pos.x - z.x, hotel3D.pos.z - z.z) <= z.radius) { found = z; break; }
+        }
+        hotel3D.activeZone = found;
+        const btn = document.getElementById('btn-hotel-act'); btn.disabled = !found; btn.textContent = found ? found.label : '가까이 이동하세요';
+      }
+      hotel3D.renderer.render(hotel3D.scene, hotel3D.camera);
+    }
+
+    // =========================================================
+    // 8. NEW IN v12: ALL-24-SPOTS DYNAMIC 3D MINI-GAME ENGINE!
+    // =========================================================
+    const world3D = {
+      active: false, inited: false, action: null,
+      scene: null, worldGroup: null, camera: null, renderer: null, animId: null, clock: null,
+      pos: { x: 0, z: 9.5 }, yaw: 0, pitch: -0.03,
+      keys: {}, joy: { x: 0, y: 0 }, drag: { active: false, lastX: 0, lastY: 0 },
+      missions: [false, false, false, false], activeZone: null, interactables: [],
+      animProps: []
+    };
+
+    function initWorld3DCore() {
+      if (world3D.inited) return;
+      const wrap = document.getElementById('world3d-canvas-wrap'), w = wrap.clientWidth || 400, h = wrap.clientHeight || 720;
+      const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(64, w / h, 0.1, 100); camera.rotation.order = 'YXZ';
+      const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setSize(w, h); renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      wrap.innerHTML = ''; wrap.appendChild(renderer.domElement);
+      scene.add(new THREE.AmbientLight(0xffffff, 0.88));
+      const sun = new THREE.DirectionalLight(0xfffbeb, 0.55); sun.position.set(6, 12, 8); scene.add(sun);
+      world3D.scene = scene; world3D.camera = camera; world3D.renderer = renderer; world3D.clock = new THREE.Clock(); world3D.inited = true;
+
+      const shell = document.getElementById('world3d-shell'), jz = document.getElementById('joystick-zone'), jk = document.getElementById('joystick-knob');
+      window.addEventListener('keydown', e => { if (world3D.active) { world3D.keys[e.code] = true; if (e.code === 'Space' || e.code === 'KeyE') trigger3DInteract(); } });
+      window.addEventListener('keyup', e => { world3D.keys[e.code] = false; });
+      shell.addEventListener('pointerdown', e => { if (!world3D.active || e.target.closest('.joystick-zone') || e.target.closest('button')) return; world3D.drag.active = true; world3D.drag.lastX = e.clientX; world3D.drag.lastY = e.clientY; });
+      window.addEventListener('pointermove', e => {
+        if (!world3D.active || !world3D.drag.active) return;
+        world3D.yaw -= (e.clientX - world3D.drag.lastX) * 0.0055;
+        world3D.pitch = Math.max(-0.4, Math.min(0.45, world3D.pitch - (e.clientY - world3D.drag.lastY) * 0.004));
+        world3D.drag.lastX = e.clientX; world3D.drag.lastY = e.clientY;
+      });
+      window.addEventListener('pointerup', () => { world3D.drag.active = false; });
+      let jId = null;
+      const updJ = (cx, cy) => { const r = jz.getBoundingClientRect(), maxR = 36; let dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2); const d = Math.hypot(dx, dy); if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; } jk.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`; world3D.joy.x = dx / maxR; world3D.joy.y = dy / maxR; };
+      jz.addEventListener('pointerdown', e => { e.stopPropagation(); jId = e.pointerId; jz.setPointerCapture(e.pointerId); updJ(e.clientX, e.clientY); });
+      jz.addEventListener('pointermove', e => { if (e.pointerId === jId) updJ(e.clientX, e.clientY); });
+      const rstJ = e => { if (e.pointerId !== jId) return; jId = null; world3D.joy.x = 0; world3D.joy.y = 0; jk.style.transform = 'translate(-50%, -50%)'; };
+      jz.addEventListener('pointerup', rstJ); jz.addEventListener('pointercancel', rstJ);
+    }
+
+    function addBeacon(wg, x, y, z, col = 0xfacc15) {
+      const m = addToonMesh(wg, new THREE.OctahedronGeometry(0.26, 0), col, x, y, z, false);
+      world3D.animProps.push(m);
+      return m;
+    }
+
+    function buildThemed3DWorld(action) {
+      const wg = world3D.worldGroup;
+      const theme = action.theme3D;
+      const acc = action.accentCol || 0xf97316;
+      world3D.animProps = [];
+      world3D.scene.background = new THREE.Color(action.sky || 0x7dd3fc);
+
+      // Base Ground
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(24, 38), new THREE.MeshToonMaterial({ color: action.floorCol || 0xd6d3d1 }));
+      floor.rotation.x = -Math.PI / 2; wg.add(floor);
+
+      // 4 Mission Stations tailored visually to each 3D Theme!
+      const spots = [
+        { x: -2.2, z: 4.5 },
+        { x: 2.2, z: 1.5 },
+        { x: -2.0, z: -2.2 },
+        { x: 0, z: -6.5 }
+      ];
+
+      if (theme === 'onsen') {
+        // Bamboo fence, hot spring pool, shower station, milk vending machine
+        addToonMesh(wg, new THREE.BoxGeometry(10, 2.2, 0.2), 0x4d7c0f, 0, 1.1, -9.5);
+        addToonMesh(wg, new THREE.BoxGeometry(2.2, 1.0, 1.0), 0x78350f, -2.5, 0.5, 4.5); // Counter
+        addToonMesh(wg, new THREE.BoxGeometry(1.6, 1.8, 0.8), 0xbae6fd, 2.5, 0.9, 1.5); // Shower
+        addToonMesh(wg, new THREE.CylinderGeometry(2.6, 2.6, 0.25, 16), 0x38bdf8, -1.8, 0.12, -2.2); // Hot spring!
+        addToonMesh(wg, new THREE.BoxGeometry(1.2, 2.2, 0.9), 0xef4444, 0, 1.1, -6.8); // Vending machine
+      } else if (theme === 'climb') {
+        // Observation Deck / Mountain Stairs / Glass Railing / Telescope / Landmark Tower
+        for (let i = 0; i < 6; i++) addToonMesh(wg, new THREE.BoxGeometry(5.5, 0.16, 1.2), 0x64748b, 0, 0.08, 6 - i * 2.2, false);
+        addToonMesh(wg, new THREE.BoxGeometry(0.15, 1.1, 18), 0x38bdf8, -3.5, 0.55, 0); // Glass rail L
+        addToonMesh(wg, new THREE.BoxGeometry(0.15, 1.1, 18), 0x38bdf8, 3.5, 0.55, 0);  // Glass rail R
+        addToonMesh(wg, new THREE.CylinderGeometry(0.12, 0.18, 1.4, 8), 0x1e293b, 2.4, 0.7, 1.5); // Telescope
+        addToonMesh(wg, new THREE.ConeGeometry(1.8, 5.5, 6), acc, 0, 2.75, -8.8); // Summit / Tower!
+      } else if (theme === 'dining') {
+        // Cozy 3D Restaurant / Counter / Grill Table / Chef NPC
+        addToonMesh(wg, new THREE.BoxGeometry(12, 3.4, 0.2), 0x451a03, 0, 1.7, -8.5, false); // Back wall
+        addToonMesh(wg, new THREE.BoxGeometry(1.1, 2.0, 0.9), acc, -2.6, 1.0, 4.5); // Kiosk / Host
+        addToonMesh(wg, new THREE.BoxGeometry(3.2, 0.9, 1.2), 0xb45309, 2.2, 0.45, 1.5); // Counter
+        addToonMesh(wg, new THREE.BoxGeometry(2.2, 0.85, 1.6), 0x78350f, -2.0, 0.42, -2.2); // Grill/Dining table
+        addToonMesh(wg, new THREE.CylinderGeometry(0.4, 0.4, 0.12, 10), 0xf97316, -2.0, 0.92, -2.2); // Dish!
+        const chef = createCartoonNPC(0xffffff, 0x1e293b, acc); chef.position.set(0, 0, -7.2); wg.add(chef);
+      } else if (theme === 'boat') {
+        // Water channel, floating buoys, riverside bridge/lighthouse, snack boat
+        addToonMesh(wg, new THREE.BoxGeometry(2.4, 0.3, 4.2), 0x78350f, -2.6, 0.15, 4.5); // Pier
+        addToonMesh(wg, new THREE.CylinderGeometry(0.5, 0.5, 0.8, 10), acc, 2.4, 0.4, 1.5); // Buoy / Snack boat
+        addToonMesh(wg, new THREE.BoxGeometry(9.0, 0.6, 1.4), 0x64748b, 0, 2.8, -2.2); // Bridge overhead!
+        addToonMesh(wg, new THREE.CylinderGeometry(0.9, 1.3, 5.2, 10), 0xf8fafc, 0, 2.6, -8.5); // Lighthouse / Eiffel!
+        addToonMesh(wg, new THREE.SphereGeometry(0.7, 10, 8), 0xfacc15, 0, 5.4, -8.5, false);
+      } else if (theme === 'museum') {
+        // Grand Hall / Golden Palace / Exhibits / Masterpiece Frame
+        addToonMesh(wg, new THREE.BoxGeometry(0.3, 3.8, 22), 0xfef3c7, -5.2, 1.9, 0, false);
+        addToonMesh(wg, new THREE.BoxGeometry(0.3, 3.8, 22), 0xfef3c7, 5.2, 1.9, 0, false);
+        addToonMesh(wg, new THREE.BoxGeometry(1.6, 1.1, 0.8), acc, -2.4, 0.55, 4.5); // Ticket/Audio Desk
+        addToonMesh(wg, new THREE.CylinderGeometry(0.6, 0.7, 2.4, 8), 0xfacc15, 2.4, 1.2, 1.5); // Golden Statue/Stupa
+        addToonMesh(wg, new THREE.BoxGeometry(1.8, 2.2, 0.18), 0x78350f, -2.2, 1.6, -2.2); // Masterpiece Frame
+        addToonMesh(wg, new THREE.ConeGeometry(2.2, 3.4, 4), acc, 0, 1.7, -8.2); // Pyramid / Palace!
+      } else if (theme === 'healing') {
+        // Forest / Ocean Cafe / Spa Room with Trees, Terrace Chairs & Warm Lanterns
+        for (let tz = 6; tz >= -8; tz -= 3.5) {
+          addToonMesh(wg, new THREE.CylinderGeometry(0.18, 0.25, 2.2, 7), 0x78350f, -4.5, 1.1, tz);
+          addToonMesh(wg, new THREE.DodecahedronGeometry(1.1, 0), 0x16a34a, -4.5, 2.6, tz);
+          addToonMesh(wg, new THREE.CylinderGeometry(0.18, 0.25, 2.2, 7), 0x78350f, 4.5, 1.1, tz);
+          addToonMesh(wg, new THREE.DodecahedronGeometry(1.1, 0), 0x22c55e, 4.5, 2.6, tz);
+        }
+        addToonMesh(wg, new THREE.BoxGeometry(2.2, 0.9, 1.0), acc, -2.4, 0.45, 4.5); // Cafe/Spa Counter
+        addToonMesh(wg, new THREE.BoxGeometry(2.2, 0.45, 1.2), 0xffffff, 2.4, 0.22, 1.5); // Lounge / Spa Bed
+        addToonMesh(wg, new THREE.BoxGeometry(2.4, 0.5, 0.9), 0x78350f, -2.0, 0.25, -2.2); // Healing Bench
+        addToonMesh(wg, new THREE.BoxGeometry(2.6, 2.8, 0.3), acc, 0, 1.4, -8.0); // Torii / Photo Arch
+      } else {
+        // 'street' (Night Market / Food Alley)
+        addToonMesh(wg, new THREE.BoxGeometry(2.6, 1.1, 1.2), acc, -2.8, 0.55, 4.5); // Food Stall
+        addToonMesh(wg, new THREE.BoxGeometry(2.4, 0.5, 0.8), 0xdc2626, 2.6, 0.25, 1.5); // Bench
+        addToonMesh(wg, new THREE.BoxGeometry(0.8, 0.9, 0.8), 0x059669, -2.2, 0.45, -2.2); // Trash Bin
+        addToonMesh(wg, new THREE.ConeGeometry(1.4, 4.5, 6), acc, 0, 2.25, -8.5); // Landmark!
+      }
+
+      // Add glowing floating mission beacons above each of the 4 stations!
+      world3D.interactables = spots.map((pt, i) => {
+        const beacon = addBeacon(wg, pt.x, 2.2, pt.z, 0xfacc15);
+        return { idx: i, x: pt.x, z: pt.z, radius: 2.5, label: action.btnLabels[i], beacon };
+      });
+    }
+
+    function openWorld3D(action) {
+      try {
+        document.getElementById('world3d-overlay').classList.add('active');
+        initWorld3DCore();
+        world3D.action = action;
+        if (world3D.worldGroup) world3D.scene.remove(world3D.worldGroup);
+        const wg = new THREE.Group(); world3D.worldGroup = wg; world3D.scene.add(wg);
+        buildThemed3DWorld(action);
+
+        world3D.active = true; world3D.pos = { x: 0, z: 9.2 }; world3D.yaw = 0; world3D.pitch = -0.03;
+        world3D.missions = [false, false, false, false];
+        document.getElementById('hud3d-title').textContent = `${action.icon} ${action.name}`;
+        document.getElementById('mission-course-label').textContent = `${action.tagLabel} 미션`;
+        document.getElementById('sub3d-box').innerHTML = `<div class="sub3d-pill">${action.icon} [${action.name}]에 도착했습니다! 노란 다이아몬드 표식을 따라 4개 미션을 완료하세요.</div>`;
+        updateWorld3DMissions(); world3D.clock.start(); loopWorld3D();
+      } catch (e) { exitWorld3D(true); }
+    }
+
+    function updateWorld3DMissions() {
+      const a = world3D.action; if (!a) return;
+      document.getElementById('mission-progress').textContent = `${world3D.missions.filter(Boolean).length} / 4`;
+      a.missions.forEach((txt, i) => {
+        const el = document.getElementById(`m-${i + 1}`);
+        el.className = 'mission-item' + (world3D.missions[i] ? ' done' : '');
+        el.textContent = (world3D.missions[i] ? '✅ ' : '⬜ ') + txt;
+      });
+    }
+
+    function show3DStamp(text) {
+      const el = document.getElementById('stamp3d-banner');
+      el.textContent = text; el.className = 'stamp3d show right';
+      clearTimeout(window.__st3T); window.__st3T = setTimeout(() => { el.className = 'stamp3d'; }, 1400);
+    }
+
+    function trigger3DInteract() {
+      if (world3D.missions.every(Boolean) && !world3D.activeZone) { SFX.right(); exitWorld3D(true); return; }
+      if (!world3D.activeZone) return;
+      const idx = world3D.activeZone.idx;
+      if (!world3D.missions[idx]) {
+        if (idx === 3) {
+          SFX.shutter();
+          const fl = document.getElementById('flash3d'); fl.classList.add('flash'); setTimeout(() => fl.classList.remove('flash'), 140);
+        } else {
+          SFX.right();
+        }
+        world3D.missions[idx] = true;
+        if (world3D.activeZone.beacon) world3D.activeZone.beacon.visible = false;
+        show3DStamp('미션 완료! ✨');
+        updateWorld3DMissions();
+        if (world3D.missions.every(Boolean)) {
+          document.getElementById('sub3d-box').innerHTML = `<div class="sub3d-pill">🎉 모든 3D 체험을 완료했습니다! 아래 초록색 [체험 완료] 버튼을 누르세요.</div>`;
+        }
+      }
+    }
+
+    function exitWorld3D(completed) {
+      world3D.active = false; if (world3D.animId) cancelAnimationFrame(world3D.animId);
+      document.getElementById('world3d-overlay').classList.remove('active');
+      if (completed && world3D.action) {
+        const a = world3D.action;
+        state.budget = Math.max(0, state.budget - a.cost); state.totalSpent += a.cost;
+        state.stamina = Math.max(5, Math.min(100, state.stamina + a.stam));
+        state.satisfaction += a.sat;
+        state.doneActions[a.id] = (state.doneActions[a.id] || 0) + 1;
+        if (!state.completedSpotDays.includes(state.day)) state.completedSpotDays.push(state.day);
+        addLog(`${a.icon} [DAY ${state.day} 3D 게임] ${a.name} 완료 (만족도 +${a.sat})`);
+        showToast(`🎉 [${a.name}] 3D 게임 완료! 만족도 +${a.sat}`);
+        render();
+      }
+    }
+
+    function loopWorld3D() {
+      if (!world3D.active) return;
+      world3D.animId = requestAnimationFrame(loopWorld3D);
+      const dt = Math.min(0.05, world3D.clock.getDelta()), t = world3D.clock.elapsedTime;
+      world3D.animProps.forEach(p => { p.rotation.y = t * 2.4; p.position.y = 2.1 + Math.sin(t * 3.5) * 0.14; });
+
+      let fwd = -world3D.joy.y, right = world3D.joy.x;
+      if (world3D.keys['KeyW'] || world3D.keys['ArrowUp']) fwd += 1;
+      if (world3D.keys['KeyS'] || world3D.keys['ArrowDown']) fwd -= 1;
+      if (world3D.keys['KeyD']) right += 1; if (world3D.keys['KeyA']) right -= 1;
+      if (Math.hypot(fwd, right) > 0.08) {
+        const len = Math.max(1, Math.hypot(fwd, right)); fwd /= len; right /= len;
+        const sinY = Math.sin(world3D.yaw), cosY = Math.cos(world3D.yaw);
+        world3D.pos.x = Math.max(-4.2, Math.min(4.2, world3D.pos.x + (-sinY * fwd + cosY * right) * 3.8 * dt));
+        world3D.pos.z = Math.max(-7.5, Math.min(10.5, world3D.pos.z + (-cosY * fwd - sinY * right) * 3.8 * dt));
+      }
+      world3D.camera.position.set(world3D.pos.x, 1.62, world3D.pos.z);
+      world3D.camera.rotation.y = world3D.yaw; world3D.camera.rotation.x = world3D.pitch;
+
+      let found = null;
+      for (const z of world3D.interactables) {
+        if (world3D.missions[z.idx]) continue;
+        if (Math.hypot(world3D.pos.x - z.x, world3D.pos.z - z.z) <= z.radius) { found = z; break; }
+      }
+      world3D.activeZone = found;
+      const btn = document.getElementById('btn-interact'), allDone = world3D.missions.every(Boolean);
+      if (found) { btn.disabled = false; btn.className = 'btn-interact3d'; btn.textContent = found.label; }
+      else if (allDone) { btn.disabled = false; btn.className = 'btn-interact3d finish'; btn.textContent = '🎉 체험 완료 및 정산'; }
+      else { btn.disabled = true; btn.className = 'btn-interact3d'; btn.textContent = '노란 표식으로 이동'; }
+      world3D.renderer.render(world3D.scene, world3D.camera);
+    }
+
+    // =========================================================
+    // 9. WINDOW EXPORTS & BOOT
+    // =========================================================
+    window.selectCity = (id) => { state.selectedCity = id; autoSyncSelectedSpots(); render(); };
+    window.selectDays = (d) => { state.selectedDays = d; autoSyncSelectedSpots(); render(); };
+    window.selectTier = (id) => { state.selectedTier = id; render(); };
+    window.toggleBookingSpot = toggleBookingSpot;
+    window.purchaseTicket = purchaseTicket;
+    window.cancelPurchasedTicket = () => { state.ticketPurchased = false; render(); };
+    window.boardPurchasedFlight = boardPurchasedFlight;
+    window.takeTaxiFromAirport = takeTaxiFromAirport;
+    window.visitPlannedSpot = visitPlannedSpot;
+    window.returnToHotelForNight = returnToHotelForNight;
+    window.chooseLodging = chooseLodging;
+    window.buyTransferTicket = buyTransferTicket;
+    window.boardTransferFlight = boardTransferFlight;
+    window.switchTab = (t) => { state.tab = t; render(); };
+    window.confirmEarlyReturn = () => { if (confirm('정말 지금 일정을 마치고 조기 귀국하시겠습니까?')) finishTrip(true); };
+    window.resetToBooking = () => { state.screen = 'booking'; state.ticketPurchased = false; autoSyncSelectedSpots(); render(); };
+
+    window.triggerFlightWalkAction = triggerFlightWalkAction;
+    window.fastenSeatbelt = fastenSeatbelt;
+    window.flightBuckleAndTakeoff = flightBuckleAndTakeoff;
+    window.handleUnruly = handleUnruly;
+    window.callFlightMeal = callFlightMeal;
+    window.selectInflightMeal = selectInflightMeal;
+    window.unfoldSeatTable = unfoldSeatTable;
+    window.openMealFoil = openMealFoil;
+    window.takeMealBite = takeMealBite;
+    window.finishFlight3D = finishFlight3D;
+    window.finishTaxi3D = finishTaxi3D;
+    window.openHotel3D = openHotel3D;
+    window.pressElevatorFloor = pressElevatorFloor;
+    window.triggerHotel3DInteract = triggerHotel3DInteract;
+    window.finishHotel3D = finishHotel3D;
+    window.exitWorld3D = exitWorld3D;
+    window.trigger3DInteract = trigger3DInteract;
+
+    autoSyncSelectedSpots();
+    render();
+  </script>
+</body>
+</html>

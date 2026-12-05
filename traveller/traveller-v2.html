@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TRAVELLER v2 — 3D 제주 코스 체험</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap');
+    body {
+      font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+      margin: 0;
+      overflow-x: hidden;
+    }
+    .app-shell {
+      max-width: 430px;
+      min-height: 100dvh;
+      margin: 0 auto;
+      background-color: #f8fafc;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow-x: hidden;
+    }
+    .fade-in { animation: fadeIn 0.25s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    /* 3D Overlay Container */
+    #view-3d {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: #0284c7;
+      display: none;
+      touch-action: none;
+      user-select: none;
+    }
+    #view-3d.active { display: block; }
+    #canvas-3d {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .flash-overlay {
+      position: fixed;
+      inset: 0;
+      background: #ffffff;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 70;
+      transition: opacity 0.35s ease-out;
+    }
+    .flash-overlay.flash { opacity: 0.9; transition: none; }
+    .dpad-btn {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(6px);
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      color: #fff;
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      active: scale(0.92);
+    }
+    .dpad-btn:active {
+      background: rgba(37, 99, 235, 0.85);
+      transform: scale(0.94);
+    }
+  </style>
+</head>
+<body class="text-slate-800">
+  <div id="app" class="app-shell"></div>
+
+  <!-- 3D 제주 코스 체험 화면 -->
+  <div id="view-3d">
+    <canvas id="canvas-3d"></canvas>
+
+    <!-- 상단 HUD -->
+    <div class="fixed top-0 left-0 right-0 max-w-[430px] mx-auto p-4 flex items-start justify-between pointer-events-none z-10">
+      <div class="bg-slate-900/65 backdrop-blur-md text-white px-3.5 py-2 rounded-2xl border border-white/20">
+        <div class="text-[10px] font-bold text-sky-300 tracking-wider uppercase">3D LIVE WALK · JEJU</div>
+        <div class="text-sm font-black">🌋 성산 해안 올레길</div>
+        <div id="hud-3d-progress" class="text-[11px] text-slate-200 mt-0.5">스팟 발견: 0 / 3</div>
+      </div>
+      <div class="flex gap-2 pointer-events-auto">
+        <button id="btn-autowalk" onclick="toggleAutoWalk()" class="bg-white/20 backdrop-blur-md text-white text-xs font-bold px-3 py-2 rounded-xl border border-white/30">
+          🚶 자동산책 OFF
+        </button>
+        <button onclick="exit3DCourse(false)" class="bg-rose-500/85 backdrop-blur-md text-white text-xs font-bold px-3 py-2 rounded-xl border border-white/20">
+          나가기
+        </button>
+      </div>
+    </div>
+
+    <!-- 중앙 안내 토스트 -->
+    <div id="toast-3d" class="fixed top-24 left-1/2 -translate-x-1/2 bg-slate-900/80 text-white text-xs font-bold px-4 py-2 rounded-full backdrop-blur-md border border-white/15 opacity-0 transition-opacity duration-300 pointer-events-none z-20 whitespace-nowrap">
+    </div>
+
+    <!-- 스팟 상호작용 팝업 카드 -->
+    <div id="spot-card-3d" class="fixed bottom-32 left-1/2 -translate-x-1/2 w-[90%] max-w-[390px] bg-white/95 backdrop-blur-md rounded-2xl p-4 shadow-2xl border border-slate-200 hidden z-20 fade-in">
+      <div class="flex items-center gap-3 mb-2">
+        <div id="spot-icon" class="w-11 h-11 rounded-xl bg-sky-100 flex items-center justify-center text-2xl shrink-0">🗿</div>
+        <div class="flex-1 min-w-0">
+          <div id="spot-badge" class="text-[10px] font-bold text-sky-600 uppercase">JEJU SPOT</div>
+          <div id="spot-title" class="text-sm font-black text-slate-900">돌하르방 포토존</div>
+        </div>
+      </div>
+      <p id="spot-desc" class="text-xs text-slate-600 mb-3 leading-relaxed"></p>
+      <button id="spot-action-btn" onclick="triggerCurrentSpot()" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shadow-md active:scale-[0.98] transition-all">
+        체험하기
+      </button>
+    </div>
+
+    <!-- 하단 조작부 (모바일 터치 & 안내) -->
+    <div class="fixed bottom-4 left-0 right-0 max-w-[430px] mx-auto px-5 flex items-end justify-between pointer-events-none z-10">
+      <div class="bg-slate-900/55 backdrop-blur-md text-white/90 text-[11px] px-3 py-2 rounded-xl border border-white/15">
+        <div>👆 화면 드래그: 360° 둘러보기</div>
+        <div>⌨️ PC: WASD / 방향키 이동</div>
+      </div>
+      <div class="flex flex-col items-center gap-1.5 pointer-events-auto">
+        <button class="dpad-btn" id="btn-fwd" onmousedown="setMove('fwd',true)" onmouseup="setMove('fwd',false)" onmouseleave="setMove('fwd',false)" ontouchstart="setMove('fwd',true)" ontouchend="setMove('fwd',false)">▲</button>
+        <div class="flex gap-1.5">
+          <button class="dpad-btn" id="btn-left" onmousedown="setMove('left',true)" onmouseup="setMove('left',false)" onmouseleave="setMove('left',false)" ontouchstart="setMove('left',true)" ontouchend="setMove('left',false)">◀</button>
+          <button class="dpad-btn" id="btn-back" onmousedown="setMove('back',true)" onmouseup="setMove('back',false)" onmouseleave="setMove('back',false)" ontouchstart="setMove('back',true)" ontouchend="setMove('back',false)">▼</button>
+          <button class="dpad-btn" id="btn-right" onmousedown="setMove('right',true)" onmouseup="setMove('right',false)" onmouseleave="setMove('right',false)" ontouchstart="setMove('right',true)" ontouchend="setMove('right',false)">▶</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="flash-el" class="flash-overlay"></div>
+
+  <script>
+    // ==========================================
+    // 1. 게임 데이터
+    // ==========================================
+    const INITIAL_MONEY = 2500000;
+    const TIME_SLOTS = ['오전', '오후', '저녁'];
+
+    const CITIES = {
+      jeju: {
+        id: 'jeju',
+        name: '제주도',
+        country: '대한민국',
+        code: 'CJU',
+        flag: '🇰🇷',
+        has3D: true,
+        flightCost: 140000,
+        priceLevel: '낮음',
+        gradient: 'from-sky-500 to-teal-400',
+        desc: '에메랄드빛 바다와 유채꽃, 3D 올레길 산책 코스가 준비된 힐링 섬',
+        activities: [
+          { id: 'jeju_3d', type: '3D 체험', title: '성산 해안 올레길 3D 산책', cost: 15000, stamina: -15, satisfaction: 28, icon: '🌍', souvenir: '성산일출봉 3D 엽서', is3D: true },
+          { id: 'food', type: '맛집', title: '흑돼지 구이 & 갈치조림', cost: 45000, stamina: +12, satisfaction: 16, icon: '🍖', souvenir: null },
+          { id: 'exp', type: '체험', title: '우도 스쿠터 & 투명카약', cost: 65000, stamina: -28, satisfaction: 26, icon: '🛶', souvenir: '우도 땅콩초콜릿' },
+          { id: 'rest', type: '휴식', title: '애월 오션뷰 카페', cost: 18000, stamina: +28, satisfaction: 9, icon: '☕', souvenir: null }
+        ]
+      },
+      tokyo: {
+        id: 'tokyo',
+        name: '도쿄',
+        country: '일본',
+        code: 'TYO',
+        flag: '🇯🇵',
+        has3D: false,
+        flightCost: 380000,
+        priceLevel: '보통',
+        gradient: 'from-rose-500 to-orange-400',
+        desc: '화려한 네온사인과 아기자기한 골목이 공존하는 미식 도시',
+        activities: [
+          { id: 'sight', type: '관광', title: '시부야 스카이 & 아사쿠사', cost: 45000, stamina: -24, satisfaction: 22, icon: '🗼', souvenir: '아사쿠사 오마모리' },
+          { id: 'food', type: '맛집', title: '츠키지 스시 & 이치란 라멘', cost: 55000, stamina: +12, satisfaction: 20, icon: '🍣', souvenir: null },
+          { id: 'exp', type: '체험', title: '아키하바라 & 팀랩 전시', cost: 85000, stamina: -26, satisfaction: 29, icon: '✨', souvenir: '한정판 피규어' },
+          { id: 'rest', type: '휴식', title: '나카메구로 감성 킷사텐', cost: 22000, stamina: +28, satisfaction: 11, icon: '🍵', souvenir: null }
+        ]
+      },
+      bangkok: {
+        id: 'bangkok',
+        name: '방콕',
+        country: '태국',
+        code: 'BKK',
+        flag: '🇹🇭',
+        has3D: false,
+        flightCost: 520000,
+        priceLevel: '낮음',
+        gradient: 'from-amber-500 to-yellow-500',
+        desc: '황금빛 사원과 활기찬 야시장, 가성비 최고의 동남아 허브',
+        activities: [
+          { id: 'sight', type: '관광', title: '왓 아룬 & 왕궁 투어', cost: 30000, stamina: -26, satisfaction: 21, icon: '🛕', souvenir: '코끼리 파우치' },
+          { id: 'food', type: '맛집', title: '팟타이 & 똠얌꿍 야시장', cost: 25000, stamina: +14, satisfaction: 19, icon: '🍜', souvenir: null },
+          { id: 'exp', type: '체험', title: '차오프라야 디너 크루즈', cost: 70000, stamina: -18, satisfaction: 28, icon: '🛳️', souvenir: '야시장 엽서 세트' },
+          { id: 'rest', type: '휴식', title: '전통 타이 마사지 90분', cost: 32000, stamina: +38, satisfaction: 15, icon: '💆', souvenir: null }
+        ]
+      },
+      paris: {
+        id: 'paris',
+        name: '파리',
+        country: '프랑스',
+        code: 'PAR',
+        flag: '🇫🇷',
+        has3D: false,
+        flightCost: 1150000,
+        priceLevel: '높음',
+        gradient: 'from-indigo-600 to-purple-500',
+        desc: '예술과 낭만의 도시, 에펠탑과 센강이 흐르는 유럽의 심장',
+        activities: [
+          { id: 'sight', type: '관광', title: '루브르 박물관 & 에펠탑', cost: 75000, stamina: -28, satisfaction: 30, icon: '🎨', souvenir: '미니 에펠탑 모형' },
+          { id: 'food', type: '맛집', title: '몽마르트르 비스트로 코스', cost: 95000, stamina: +14, satisfaction: 25, icon: '🥐', souvenir: null },
+          { id: 'exp', type: '체험', title: '센강 바토무슈 야경 투어', cost: 110000, stamina: -22, satisfaction: 34, icon: '🌙', souvenir: '파리 빈티지 포스터' },
+          { id: 'rest', type: '휴식', title: '샹젤리제 노천 카페', cost: 38000, stamina: +28, satisfaction: 14, icon: '☕', souvenir: null }
+        ]
+      }
+    };
+
+    const HOTELS = [
+      { id: 'hostel', name: '게스트하우스 도미토리', cost: 45000, stamina: 30, satisfaction: 2, icon: '🛏️', desc: '저렴하지만 약간 피곤함' },
+      { id: 'business', name: '비즈니스 호텔', cost: 110000, stamina: 55, satisfaction: 6, icon: '🏨', desc: '깔끔하고 무난한 휴식' },
+      { id: 'luxury', name: '5성급 럭셔리 호텔', cost: 260000, stamina: 85, satisfaction: 14, icon: '✨', desc: '최고급 침구와 조식 포함' }
+    ];
+
+    // ==========================================
+    // 2. 게임 상태
+    // ==========================================
+    let state = {
+      screen: 'booking',
+      selectedCityId: 'jeju',
+      selectedDays: 3,
+
+      currentCityId: null,
+      visitedCities: [],
+      day: 1,
+      totalDays: 3,
+      timeIndex: 0,
+      money: INITIAL_MONEY,
+      stamina: 100,
+      satisfaction: 0,
+      souvenirs: [],
+      logs: [],
+      lastFeedback: null,
+      endReason: null
+    };
+
+    const formatMoney = (amount) => '₩' + amount.toLocaleString('ko-KR');
+    const clamp = (val, min, max) => Math.max(min, Math.min(max, val));
+
+    function getGrade(satisfaction, visitedCount, moneyLeft) {
+      const score = satisfaction + (visitedCount * 15) + Math.floor(moneyLeft / 200000);
+      if (score >= 220) return { grade: 'S', title: '전설의 프로 여행러', color: 'text-amber-500', bg: 'bg-amber-50 border-amber-200' };
+      if (score >= 160) return { grade: 'A', title: '여유로운 세계 탐험가', color: 'text-indigo-600', bg: 'bg-indigo-50 border-indigo-200' };
+      if (score >= 100) return { grade: 'B', title: '알찬 자유 여행자', color: 'text-emerald-600', bg: 'bg-emerald-50 border-emerald-200' };
+      if (score >= 50)  return { grade: 'C', title: '좌충우돌 초보 여행객', color: 'text-sky-600', bg: 'bg-sky-50 border-sky-200' };
+      return { grade: 'D', title: '집이 최고인 방구석 여행자', color: 'text-slate-500', bg: 'bg-slate-100 border-slate-200' };
+    }
+
+    // ==========================================
+    // 3. 메인 게임 로직
+    // ==========================================
+    function selectBookingCity(cityId) { state.selectedCityId = cityId; render(); }
+    function selectBookingDays(days) { state.selectedDays = days; render(); }
+
+    function startTrip() {
+      const city = CITIES[state.selectedCityId];
+      if (INITIAL_MONEY < city.flightCost) return;
+
+      state.screen = 'playing';
+      state.currentCityId = city.id;
+      state.visitedCities = [city.id];
+      state.day = 1;
+      state.totalDays = state.selectedDays;
+      state.timeIndex = 0;
+      state.money = INITIAL_MONEY - city.flightCost;
+      state.stamina = 100;
+      state.satisfaction = 10;
+      state.souvenirs = [];
+      state.endReason = null;
+      state.logs = [`✈️ 인천(ICN) → ${city.name}(${city.code}) 항공권 발권 (${state.totalDays}일)`];
+      state.lastFeedback = {
+        type: 'info',
+        title: `${city.flag} ${city.name}에 도착했습니다!`,
+        desc: city.has3D
+          ? '제주도에는 직접 걸어 다니는 [성산 해안 올레길 3D 산책] 코스가 준비되어 있습니다!'
+          : `${state.totalDays}일간의 알찬 여행을 시작해보세요.`
+      };
+      render();
+    }
+
+    function performActivity(activityId) {
+      const city = CITIES[state.currentCityId];
+      const act = city.activities.find(a => a.id === activityId);
+      if (!act) return;
+
+      if (state.money < act.cost) {
+        state.lastFeedback = {
+          type: 'warn',
+          title: '경비가 부족합니다!',
+          desc: `'${act.title}'에는 ${formatMoney(act.cost)}이 필요합니다.`
+        };
+        render();
+        return;
+      }
+
+      // 3D 코스인 경우 3D 뷰 실행
+      if (act.is3D) {
+        start3DJejuCourse(act);
+        return;
+      }
+
+      state.money -= act.cost;
+      state.stamina = clamp(state.stamina + act.stamina, 0, 100);
+      state.satisfaction = Math.max(0, state.satisfaction + act.satisfaction);
+
+      let extraMsg = '';
+      if (act.souvenir && !state.souvenirs.includes(act.souvenir)) {
+        state.souvenirs.push(act.souvenir);
+        extraMsg = ` 🎁 기념품 [${act.souvenir}] 획득!`;
+      }
+
+      const timeLabel = TIME_SLOTS[state.timeIndex];
+      state.logs.unshift(`Day ${state.day} ${timeLabel} · ${act.icon} ${act.title} (${formatMoney(-act.cost)})`);
+      state.lastFeedback = {
+        type: 'normal',
+        title: `${act.icon} ${act.title} 완료!`,
+        desc: `만족도 +${act.satisfaction}, 체력 ${act.stamina > 0 ? '+' : ''}${act.stamina}.${extraMsg}`
+      };
+
+      if (state.stamina <= 0) {
+        state.endReason = 'exhausted';
+        state.screen = 'summary';
+        render();
+        return;
+      }
+      advanceTime();
+    }
+
+    function advanceTime() {
+      if (state.timeIndex < 2) {
+        state.timeIndex += 1;
+        render();
+      } else {
+        if (state.day >= state.totalDays) {
+          state.endReason = 'completed';
+          state.screen = 'summary';
+        } else {
+          state.screen = 'hotel';
+        }
+        render();
+      }
+    }
+
+    function selectHotel(hotelId) {
+      const hotel = HOTELS.find(h => h.id === hotelId);
+      if (!hotel) return;
+      if (state.money < hotel.cost) {
+        state.stamina = clamp(state.stamina + 10, 0, 100);
+        state.satisfaction = Math.max(0, state.satisfaction - 10);
+        state.logs.unshift(`Day ${state.day} 밤 · 공항 벤치에서 쪽잠...`);
+      } else {
+        state.money -= hotel.cost;
+        state.stamina = clamp(state.stamina + hotel.stamina, 0, 100);
+        state.satisfaction += hotel.satisfaction;
+        state.logs.unshift(`Day ${state.day} 밤 · ${hotel.icon} ${hotel.name} 숙박 (${formatMoney(-hotel.cost)})`);
+      }
+      state.day += 1;
+      state.timeIndex = 0;
+      state.screen = 'playing';
+      render();
+    }
+
+    function openMoveModal() { state.screen = 'move'; render(); }
+
+    function moveCity(targetCityId) {
+      const target = CITIES[targetCityId];
+      if (!target || target.id === state.currentCityId) return;
+      const moveCost = Math.round(target.flightCost * 0.7);
+      if (state.money < moveCost) { alert(`이동 경비가 부족합니다. (${formatMoney(moveCost)} 필요)`); return; }
+
+      state.money -= moveCost;
+      state.stamina = clamp(state.stamina - 15, 1, 100);
+      state.currentCityId = target.id;
+      if (!state.visitedCities.includes(target.id)) {
+        state.visitedCities.push(target.id);
+        state.satisfaction += 15;
+      }
+      state.logs.unshift(`Day ${state.day} · ✈️ ${target.name} 이동 (${formatMoney(-moveCost)})`);
+      state.screen = 'playing';
+      advanceTime();
+    }
+
+    function returnHomeEarly() {
+      if (confirm('지금 바로 귀국하시겠습니까?')) {
+        state.endReason = 'early';
+        state.screen = 'summary';
+        render();
+      }
+    }
+
+    function resetGame() { state.screen = 'booking'; render(); }
+
+    // ==========================================
+    // 4. Three.js 3D 제주 성산 해안 올레길 엔진
+    // ==========================================
+    let threeCtx = {
+      initialized: false,
+      running: false,
+      scene: null,
+      camera: null,
+      renderer: null,
+      ocean: null,
+      animId: null,
+      yaw: 0,
+      pitch: -0.05,
+      pos: { x: 0, y: 1.7, z: 22 },
+      keys: { fwd: false, back: false, left: false, right: false },
+      autoWalk: false,
+      isDragging: false,
+      lastTouch: { x: 0, y: 0 },
+      activeActivity: null,
+      spots: [],
+      nearbySpot: null,
+      extraSatisfaction: 0,
+      extraStamina: 0,
+      extraCost: 0
+    };
+
+    const JEJU_SPOTS_DEF = [
+      {
+        id: 'dolhareubang',
+        x: -2.2, z: 11,
+        icon: '🗿',
+        badge: 'PHOTO ZONE · SPOT 1',
+        title: '돌하르방 포토존',
+        desc: '현무암 돌담 옆에 서 있는 제주 돌하르방입니다. 기념사진을 남기면 만족도가 올라갑니다!',
+        btnText: '📸 기념사진 찍기 (무료 · 만족도 +8)',
+        done: false
+      },
+      {
+        id: 'tangerine_stall',
+        x: 2.8, z: -2,
+        icon: '🍊',
+        badge: 'LOCAL STALL · SPOT 2',
+        title: '해안 한라봉 주스 노점',
+        desc: '바다 바람을 맞으며 갓 짠 제주 한라봉 주스를 한 잔 마셔보세요.',
+        btnText: '🍊 한라봉 주스 마시기 (-₩7,000 · 체력 +15, 만족도 +10)',
+        done: false
+      },
+      {
+        id: 'seongsan_view',
+        x: 0, z: -18,
+        icon: '🌋',
+        badge: 'FINAL DESTINATION · SPOT 3',
+        title: '성산일출봉 해안 전망대',
+        desc: '탁 트인 제주 바다 너머로 성산일출봉이 한눈에 보입니다. 산책을 멋지게 마무리할까요?',
+        btnText: '✨ 전망 감상하고 3D 코스 완료하기',
+        done: false
+      }
+    ];
+
+    function initThreeScene() {
+      if (threeCtx.initialized) return;
+      const canvas = document.getElementById('canvas-3d');
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x7dd3fc);
+      scene.fog = new THREE.FogExp2(0xbae6fd, 0.014);
+
+      const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 200);
+
+      // 조명 (맑은 제주 햇살)
+      const hemiLight = new THREE.HemisphereLight(0xffffff, 0x38bdf8, 0.85);
+      scene.add(hemiLight);
+      const dirLight = new THREE.DirectionalLight(0xfff7ed, 1.0);
+      dirLight.position.set(20, 35, 15);
+      scene.add(dirLight);
+
+      // 1. 바다 (오른쪽 & 앞쪽 넓게)
+      const oceanGeo = new THREE.PlaneGeometry(240, 240, 24, 24);
+      const oceanMat = new THREE.MeshPhongMaterial({
+        color: 0x0ea5e9,
+        emissive: 0x0369a1,
+        emissiveIntensity: 0.25,
+        shininess: 90,
+        flatShading: true
+      });
+      const ocean = new THREE.Mesh(oceanGeo, oceanMat);
+      ocean.rotation.x = -Math.PI / 2;
+      ocean.position.y = -0.35;
+      scene.add(ocean);
+      threeCtx.ocean = ocean;
+
+      // 2. 해안 산책로 (올레길 바닥)
+      const pathGeo = new THREE.BoxGeometry(5.5, 0.4, 52);
+      const pathMat = new THREE.MeshLambertMaterial({ color: 0xd6d3d1 });
+      const path = new THREE.Mesh(pathGeo, pathMat);
+      path.position.set(0, -0.1, 2);
+      scene.add(path);
+
+      // 3. 왼쪽 초원 & 유채꽃밭
+      const grassGeo = new THREE.BoxGeometry(36, 0.5, 58);
+      const grassMat = new THREE.MeshLambertMaterial({ color: 0x4ade80 });
+      const grass = new THREE.Mesh(grassGeo, grassMat);
+      grass.position.set(-20.5, -0.05, 2);
+      scene.add(grass);
+
+      // 유채꽃 송이들 (노란 큐브 군집)
+      const flowerMat = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
+      const flowerGeo = new THREE.BoxGeometry(0.45, 0.45, 0.45);
+      for (let i = 0; i < 110; i++) {
+        const f = new THREE.Mesh(flowerGeo, flowerMat);
+        f.position.set(-4.5 - Math.random() * 14, 0.35, 22 - Math.random() * 44);
+        scene.add(f);
+      }
+
+      // 4. 현무암 돌담 (길 양쪽)
+      const stoneMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+      const stoneGeo = new THREE.BoxGeometry(0.65, 0.9, 1.3);
+      for (let z = 24; z >= -20; z -= 1.55) {
+        const leftWall = new THREE.Mesh(stoneGeo, stoneMat);
+        leftWall.position.set(-3.0, 0.45, z);
+        scene.add(leftWall);
+
+        // 바다 쪽 낮은 현무암 난간
+        const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 1.2), stoneMat);
+        rightWall.position.set(3.0, 0.3, z);
+        scene.add(rightWall);
+      }
+
+      // 5. 돌하르방 (Spot 1: x=-2.2, z=11)
+      const haruGroup = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 1.4, 8), stoneMat);
+      body.position.y = 0.7;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), stoneMat);
+      head.position.y = 1.65;
+      const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.55, 0.2, 8), stoneMat);
+      hat.position.y = 1.98;
+      haruGroup.add(body, head, hat);
+      haruGroup.position.set(-2.1, 0.1, 11);
+      scene.add(haruGroup);
+
+      // 6. 한라봉 주스 노점 (Spot 2: x=2.8, z=-2)
+      const stallGroup = new THREE.Group();
+      const counter = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.0, 2.4), new THREE.MeshLambertMaterial({ color: 0xfef3c7 }));
+      counter.position.y = 0.5;
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.2, 2.8), new THREE.MeshLambertMaterial({ color: 0xf97316 }));
+      roof.position.y = 2.3;
+      const pillarMat = new THREE.MeshLambertMaterial({ color: 0x78350f });
+      [[-0.7, -1.0], [-0.7, 1.0], [0.7, -1.0], [0.7, 1.0]].forEach(([px, pz]) => {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.2, 0.12), pillarMat);
+        p.position.set(px, 1.1, pz);
+        stallGroup.add(p);
+      });
+      // 주황색 한라봉 모형
+      const orange = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 10), new THREE.MeshLambertMaterial({ color: 0xfb923c }));
+      orange.position.set(0, 1.25, 0);
+      stallGroup.add(counter, roof, orange);
+      stallGroup.position.set(2.1, 0.1, -2);
+      scene.add(stallGroup);
+
+      // 7. 전망대 데크 (Spot 3: x=0, z=-18)
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(7.5, 0.35, 6), new THREE.MeshLambertMaterial({ color: 0x92400e }));
+      deck.position.set(0, 0.05, -20);
+      scene.add(deck);
+
+      // 8. 성산일출봉 (배경 거대 화산체)
+      const peakGeo = new THREE.CylinderGeometry(10, 22, 18, 12);
+      const peakMat = new THREE.MeshLambertMaterial({ color: 0x15803d, flatShading: true });
+      const peak = new THREE.Mesh(peakGeo, peakMat);
+      peak.position.set(16, 7, -62);
+      scene.add(peak);
+
+      // 9. 야자수 몇 그루
+      for (let z of [18, 5, -10]) {
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 4.2, 6), new THREE.MeshLambertMaterial({ color: 0x78350f }));
+        trunk.position.set(-4.6, 2.1, z);
+        const leaves = new THREE.Mesh(new THREE.ConeGeometry(1.8, 1.4, 7), new THREE.MeshLambertMaterial({ color: 0x16a34a }));
+        leaves.position.set(-4.6, 4.4, z);
+        scene.add(trunk, leaves);
+      }
+
+      // 10. 스팟 위치 빛나는 마커 링
+      JEJU_SPOTS_DEF.forEach(sp => {
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(0.6, 0.9, 20),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(sp.x, 0.16, sp.z);
+        scene.add(ring);
+      });
+
+      // 이벤트 리스너 (시점 회전 & 키보드)
+      const onPointerDown = (x, y) => { threeCtx.isDragging = true; threeCtx.lastTouch = { x, y }; };
+      const onPointerMove = (x, y) => {
+        if (!threeCtx.isDragging) return;
+        const dx = x - threeCtx.lastTouch.x;
+        const dy = y - threeCtx.lastTouch.y;
+        threeCtx.yaw -= dx * 0.0055;
+        threeCtx.pitch = clamp(threeCtx.pitch - dy * 0.004, -0.55, 0.55);
+        threeCtx.lastTouch = { x, y };
+      };
+      const onPointerUp = () => { threeCtx.isDragging = false; };
+
+      canvas.addEventListener('mousedown', e => onPointerDown(e.clientX, e.clientY));
+      window.addEventListener('mousemove', e => onPointerMove(e.clientX, e.clientY));
+      window.addEventListener('mouseup', onPointerUp);
+
+      canvas.addEventListener('touchstart', e => {
+        if (e.touches.length === 1) onPointerDown(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      canvas.addEventListener('touchmove', e => {
+        if (e.touches.length === 1) onPointerMove(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      canvas.addEventListener('touchend', onPointerUp);
+
+      window.addEventListener('keydown', e => {
+        if (!threeCtx.running) return;
+        if (e.key === 'w' || e.key === 'ArrowUp') threeCtx.keys.fwd = true;
+        if (e.key === 's' || e.key === 'ArrowDown') threeCtx.keys.back = true;
+        if (e.key === 'a' || e.key === 'ArrowLeft') threeCtx.keys.left = true;
+        if (e.key === 'd' || e.key === 'ArrowRight') threeCtx.keys.right = true;
+      });
+      window.addEventListener('keyup', e => {
+        if (e.key === 'w' || e.key === 'ArrowUp') threeCtx.keys.fwd = false;
+        if (e.key === 's' || e.key === 'ArrowDown') threeCtx.keys.back = false;
+        if (e.key === 'a' || e.key === 'ArrowLeft') threeCtx.keys.left = false;
+        if (e.key === 'd' || e.key === 'ArrowRight') threeCtx.keys.right = false;
+      });
+
+      window.addEventListener('resize', () => {
+        if (!threeCtx.renderer) return;
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      threeCtx.scene = scene;
+      threeCtx.camera = camera;
+      threeCtx.renderer = renderer;
+      threeCtx.initialized = true;
+    }
+
+    function start3DJejuCourse(act) {
+      initThreeScene();
+      threeCtx.activeActivity = act;
+      threeCtx.pos = { x: 0, y: 1.7, z: 22 };
+      threeCtx.yaw = 0;
+      threeCtx.pitch = -0.05;
+      threeCtx.autoWalk = false;
+      threeCtx.extraSatisfaction = 0;
+      threeCtx.extraStamina = 0;
+      threeCtx.extraCost = 0;
+      threeCtx.spots = JEJU_SPOTS_DEF.map(s => ({ ...s, done: false }));
+      threeCtx.nearbySpot = null;
+      threeCtx.running = true;
+
+      document.getElementById('btn-autowalk').textContent = '🚶 자동산책 OFF';
+      document.getElementById('spot-card-3d').classList.add('hidden');
+      document.getElementById('view-3d').classList.add('active');
+      update3DHud();
+      show3DToast('🌊 제주 성산 해안 올레길에 오신 걸 환영합니다! 앞으로 걸어가 보세요.');
+      animate3D();
+    }
+
+    function setMove(dir, val) {
+      threeCtx.keys[dir] = val;
+    }
+
+    function toggleAutoWalk() {
+      threeCtx.autoWalk = !threeCtx.autoWalk;
+      document.getElementById('btn-autowalk').textContent = threeCtx.autoWalk ? '🚶 자동산책 ON' : '🚶 자동산책 OFF';
+    }
+
+    function show3DToast(msg) {
+      const el = document.getElementById('toast-3d');
+      el.textContent = msg;
+      el.style.opacity = '1';
+      clearTimeout(el._t);
+      el._t = setTimeout(() => { el.style.opacity = '0'; }, 2800);
+    }
+
+    function update3DHud() {
+      const doneCount = threeCtx.spots.filter(s => s.done).length;
+      document.getElementById('hud-3d-progress').textContent = `스팟 발견: ${doneCount} / ${threeCtx.spots.length}`;
+    }
+
+    function animate3D() {
+      if (!threeCtx.running) return;
+      threeCtx.animId = requestAnimationFrame(animate3D);
+
+      const speed = 0.11;
+      const sinY = Math.sin(threeCtx.yaw);
+      const cosY = Math.cos(threeCtx.yaw);
+
+      let moveZ = 0, moveX = 0;
+      if (threeCtx.keys.fwd || threeCtx.autoWalk) moveZ -= 1;
+      if (threeCtx.keys.back) moveZ += 1;
+      if (threeCtx.keys.left) moveX -= 1;
+      if (threeCtx.keys.right) moveX += 1;
+
+      if (moveZ !== 0 || moveX !== 0) {
+        const dx = (moveX * cosY + moveZ * sinY) * speed;
+        const dz = (-moveX * sinY + moveZ * cosY) * speed;
+        threeCtx.pos.x = clamp(threeCtx.pos.x + dx, -2.2, 2.2);
+        threeCtx.pos.z = clamp(threeCtx.pos.z + dz, -20.5, 24);
+      }
+
+      // 걷는 듯한 미세한 흔들림
+      const bob = (moveZ !== 0 || moveX !== 0) ? Math.sin(Date.now() * 0.01) * 0.045 : 0;
+      threeCtx.camera.position.set(threeCtx.pos.x, threeCtx.pos.y + bob, threeCtx.pos.z);
+
+      const euler = new THREE.Euler(threeCtx.pitch, threeCtx.yaw, 0, 'YXZ');
+      threeCtx.camera.quaternion.setFromEuler(euler);
+
+      // 바다 출렁임
+      if (threeCtx.ocean) {
+        threeCtx.ocean.position.y = -0.35 + Math.sin(Date.now() * 0.002) * 0.06;
+      }
+
+      // 가까운 스팟 체크
+      let found = null;
+      for (const sp of threeCtx.spots) {
+        const dist = Math.hypot(threeCtx.pos.x - sp.x, threeCtx.pos.z - sp.z);
+        if (dist < 4.0) { found = sp; break; }
+      }
+
+      const card = document.getElementById('spot-card-3d');
+      if (found && (!found.done || found.id === 'seongsan_view')) {
+        if (threeCtx.nearbySpot?.id !== found.id) {
+          threeCtx.nearbySpot = found;
+          document.getElementById('spot-icon').textContent = found.icon;
+          document.getElementById('spot-badge').textContent = found.badge;
+          document.getElementById('spot-title').textContent = found.title;
+          document.getElementById('spot-desc').textContent = found.desc;
+          document.getElementById('spot-action-btn').textContent = found.btnText;
+          card.classList.remove('hidden');
+        }
+      } else {
+        threeCtx.nearbySpot = null;
+        card.classList.add('hidden');
+      }
+
+      threeCtx.renderer.render(threeCtx.scene, threeCtx.camera);
+    }
+
+    function triggerCurrentSpot() {
+      const sp = threeCtx.nearbySpot;
+      if (!sp) return;
+
+      if (sp.id === 'dolhareubang') {
+        sp.done = true;
+        threeCtx.extraSatisfaction += 8;
+        // 카메라 플래시 효과
+        const fl = document.getElementById('flash-el');
+        fl.classList.add('flash');
+        setTimeout(() => fl.classList.remove('flash'), 60);
+        show3DToast('📸 찰칵! 돌하르방과 멋진 기념사진을 남겼습니다! (만족도 +8)');
+      } else if (sp.id === 'tangerine_stall') {
+        if (state.money - threeCtx.extraCost < 7000) {
+          show3DToast('경비가 부족해 주스를 살 수 없습니다.');
+          return;
+        }
+        sp.done = true;
+        threeCtx.extraCost += 7000;
+        threeCtx.extraStamina += 15;
+        threeCtx.extraSatisfaction += 10;
+        show3DToast('🍊 상큼한 제주 한라봉 주스! (체력 +15, 만족도 +10)');
+      } else if (sp.id === 'seongsan_view') {
+        sp.done = true;
+        exit3DCourse(true);
+        return;
+      }
+
+      document.getElementById('spot-card-3d').classList.add('hidden');
+      update3DHud();
+    }
+
+    function exit3DCourse(completed) {
+      threeCtx.running = false;
+      cancelAnimationFrame(threeCtx.animId);
+      document.getElementById('view-3d').classList.remove('active');
+
+      if (completed && threeCtx.activeActivity) {
+        const act = threeCtx.activeActivity;
+        const totalCost = act.cost + threeCtx.extraCost;
+        const totalSat = act.satisfaction + threeCtx.extraSatisfaction;
+        const totalStam = act.stamina + threeCtx.extraStamina;
+
+        state.money = Math.max(0, state.money - totalCost);
+        state.stamina = clamp(state.stamina + totalStam, 0, 100);
+        state.satisfaction += totalSat;
+
+        if (act.souvenir && !state.souvenirs.includes(act.souvenir)) {
+          state.souvenirs.push(act.souvenir);
+        }
+
+        const timeLabel = TIME_SLOTS[state.timeIndex];
+        state.logs.unshift(`Day ${state.day} ${timeLabel} · 🌍 3D 성산 해안 올레길 완주 (${formatMoney(-totalCost)})`);
+        state.lastFeedback = {
+          type: 'good',
+          title: '🌋 3D 성산 해안 올레길 산책 완료!',
+          desc: `만족도 +${totalSat}, 체력 ${totalStam >= 0 ? '+' : ''}${totalStam} (총 지출 ${formatMoney(totalCost)}). 🎁 기념품 [${act.souvenir}] 획득!`
+        };
+
+        if (state.stamina <= 0) {
+          state.endReason = 'exhausted';
+          state.screen = 'summary';
+          render();
+          return;
+        }
+        advanceTime();
+      }
+    }
+
+    // ==========================================
+    // 5. 화면 렌더링 (UI)
+    // ==========================================
+    function renderBookingScreen() {
+      const selectedCity = CITIES[state.selectedCityId];
+      const remainingAfterFlight = INITIAL_MONEY - selectedCity.flightCost;
+      const dayOptions = [3, 5, 7, 10];
+
+      return `
+        <div class="flex-1 flex flex-col p-5 fade-in">
+          <div class="flex items-center justify-between mb-5">
+            <div>
+              <span class="text-xs font-bold tracking-widest text-sky-600 uppercase">3D Travel Sim</span>
+              <h1 class="text-2xl font-black text-slate-900 tracking-tight">TRAVELLER <span class="text-xs font-semibold bg-sky-100 text-sky-700 px-2 py-0.5 rounded-full align-middle">v2</span></h1>
+            </div>
+            <div class="text-right">
+              <div class="text-[11px] text-slate-400 font-medium">보유 여행 자금</div>
+              <div class="text-sm font-bold text-slate-800">${formatMoney(INITIAL_MONEY)}</div>
+            </div>
+          </div>
+
+          <div class="relative bg-gradient-to-br ${selectedCity.gradient} text-white rounded-2xl p-5 shadow-lg mb-5 overflow-hidden">
+            <div class="flex justify-between items-center text-xs opacity-95 mb-3">
+              <span class="font-semibold tracking-wider">BOARDING PASS</span>
+              <span class="bg-white/25 px-2.5 py-0.5 rounded-full font-bold">${state.selectedDays}일 일정</span>
+            </div>
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <div class="text-3xl font-black tracking-tight">ICN</div>
+                <div class="text-xs opacity-85">서울 / 인천</div>
+              </div>
+              <div class="flex-1 flex flex-col items-center px-3">
+                <div class="text-lg">✈️</div>
+                <div class="w-full border-t border-dashed border-white/50 my-1"></div>
+                <div class="text-[11px] opacity-90 font-medium">${formatMoney(selectedCity.flightCost)}</div>
+              </div>
+              <div class="text-right">
+                <div class="text-3xl font-black tracking-tight">${selectedCity.code}</div>
+                <div class="text-xs opacity-85">${selectedCity.flag} ${selectedCity.name}</div>
+              </div>
+            </div>
+            <div class="text-xs bg-black/15 rounded-xl px-3 py-2 backdrop-blur-sm">
+              ${selectedCity.desc}
+            </div>
+          </div>
+
+          <div class="mb-5">
+            <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">1. 첫 여행지 선택</label>
+            <div class="grid grid-cols-2 gap-2.5">
+              ${Object.values(CITIES).map(city => {
+                const isSelected = city.id === state.selectedCityId;
+                return `
+                  <button onclick="selectBookingCity('${city.id}')"
+                    class="text-left p-3 rounded-xl border-2 transition-all relative ${isSelected ? 'border-sky-600 bg-sky-50/70 shadow-sm' : 'border-slate-200 bg-white hover:border-slate-300'}">
+                    ${city.has3D ? '<span class="absolute -top-2 right-2 text-[9px] font-black bg-sky-600 text-white px-1.5 py-0.5 rounded-full shadow">3D 코스</span>' : ''}
+                    <div class="flex items-center justify-between mb-1">
+                      <span class="font-bold text-sm text-slate-900">${city.flag} ${city.name}</span>
+                      <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${city.code}</span>
+                    </div>
+                    <div class="text-xs font-semibold text-sky-600">${formatMoney(city.flightCost)}</div>
+                    <div class="text-[11px] text-slate-400 mt-0.5">물가: ${city.priceLevel}</div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <div class="mb-6">
+            <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">2. 여행 기간 선택</label>
+            <div class="grid grid-cols-4 gap-2">
+              ${dayOptions.map(days => {
+                const isSelected = days === state.selectedDays;
+                return `
+                  <button onclick="selectBookingDays(${days})"
+                    class="py-3 rounded-xl border-2 font-bold text-sm transition-all ${isSelected ? 'border-sky-600 bg-sky-600 text-white shadow-sm' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'}">
+                    ${days}일
+                  </button>
+                `;
+              }).join('')}
+            </div>
+            <p class="text-[11px] text-slate-500 mt-2">
+              * 티켓 구매 후 남은 현지 경비: <strong class="text-slate-800">${formatMoney(remainingAfterFlight)}</strong>
+            </p>
+          </div>
+
+          <div class="mt-auto">
+            <button onclick="startTrip()"
+              class="w-full py-4 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-bold text-base shadow-lg transition-all">
+              ✈️ 항공권 발권하고 출발하기
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPlayingScreen() {
+      const city = CITIES[state.currentCityId];
+      const timeLabel = TIME_SLOTS[state.timeIndex];
+      const staminaColor = state.stamina > 50 ? 'bg-emerald-500' : state.stamina > 25 ? 'bg-amber-500' : 'bg-rose-500';
+
+      return `
+        <div class="flex-1 flex flex-col fade-in">
+          <div class="bg-white border-b border-slate-200 px-4 pt-4 pb-3 sticky top-0 z-10">
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center gap-2">
+                <span class="text-xl">${city.flag}</span>
+                <div>
+                  <div class="font-black text-slate-900 text-base leading-tight">${city.name} <span class="text-xs font-medium text-slate-400">${city.code}</span></div>
+                  <div class="text-xs font-bold text-sky-600">Day ${state.day} / ${state.totalDays} · ${timeLabel}</div>
+                </div>
+              </div>
+              <div class="flex gap-1.5">
+                <button onclick="openMoveModal()" class="text-xs font-bold px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700">✈️ 이동</button>
+                <button onclick="returnHomeEarly()" class="text-xs font-bold px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-600">귀국</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+              <div class="bg-slate-50 rounded-xl p-2 border border-slate-100">
+                <div class="text-[10px] text-slate-400 font-bold">남은 경비</div>
+                <div class="text-xs font-black text-slate-800 truncate">${formatMoney(state.money)}</div>
+              </div>
+              <div class="bg-slate-50 rounded-xl p-2 border border-slate-100">
+                <div class="flex justify-between text-[10px] font-bold mb-1">
+                  <span class="text-slate-400">체력</span>
+                  <span class="text-slate-700">${state.stamina}%</span>
+                </div>
+                <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                  <div class="h-full ${staminaColor} transition-all duration-300" style="width: ${state.stamina}%"></div>
+                </div>
+              </div>
+              <div class="bg-slate-50 rounded-xl p-2 border border-slate-100">
+                <div class="text-[10px] text-slate-400 font-bold">만족도</div>
+                <div class="text-xs font-black text-amber-500">⭐ ${state.satisfaction}</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-4 flex-1 flex flex-col gap-4">
+            ${state.lastFeedback ? `
+              <div class="rounded-2xl p-3.5 border text-xs ${
+                state.lastFeedback.type === 'warn' ? 'bg-rose-50 border-rose-200 text-rose-900' :
+                state.lastFeedback.type === 'good' ? 'bg-emerald-50 border-emerald-200 text-emerald-900' :
+                'bg-sky-50 border-sky-200 text-sky-900'
+              }">
+                <div class="font-bold text-sm mb-0.5">${state.lastFeedback.title}</div>
+                <div class="opacity-85 leading-relaxed">${state.lastFeedback.desc}</div>
+              </div>
+            ` : ''}
+
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <h2 class="text-xs font-bold text-slate-500 uppercase tracking-wider">${timeLabel} 일정 선택</h2>
+                <span class="text-[11px] text-slate-400">행동 1회 = 시간 1칸</span>
+              </div>
+              <div class="flex flex-col gap-2.5">
+                ${city.activities.map(act => {
+                  const canAfford = state.money >= act.cost;
+                  return `
+                    <button onclick="performActivity('${act.id}')"
+                      class="w-full text-left p-3.5 rounded-2xl border-2 transition-all flex items-center gap-3.5 active:scale-[0.99] ${
+                        act.is3D
+                          ? 'bg-gradient-to-r from-sky-500 to-teal-500 text-white border-sky-400 shadow-md'
+                          : 'bg-white border-slate-200 hover:border-sky-400 shadow-sm'
+                      } ${!canAfford ? 'opacity-50' : ''}">
+                      <div class="w-11 h-11 rounded-xl ${act.is3D ? 'bg-white/20' : 'bg-slate-100'} flex items-center justify-center text-2xl shrink-0">
+                        ${act.icon}
+                      </div>
+                      <div class="flex-1 min-w-0">
+                        <div class="flex items-center gap-1.5 mb-0.5">
+                          <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${act.is3D ? 'bg-white text-sky-700' : 'bg-sky-50 text-sky-600'}">${act.type}</span>
+                          <span class="font-bold text-sm truncate ${act.is3D ? 'text-white' : 'text-slate-900'}">${act.title}</span>
+                        </div>
+                        <div class="flex items-center gap-2.5 text-[11px] font-medium ${act.is3D ? 'text-white/90' : 'text-slate-500'}">
+                          <span class="font-bold">${formatMoney(act.cost)}</span>
+                          <span>⚡${act.stamina > 0 ? '+' : ''}${act.stamina}</span>
+                          <span>⭐+${act.satisfaction}</span>
+                        </div>
+                      </div>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <div class="mt-auto pt-2">
+              <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">최근 여행 로그</div>
+              <div class="bg-white rounded-xl border border-slate-200 p-3 space-y-1.5 max-h-28 overflow-y-auto text-[11px] text-slate-600">
+                ${state.logs.slice(0, 6).map(log => `<div class="truncate">• ${log}</div>`).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderHotelScreen() {
+      const city = CITIES[state.currentCityId];
+      return `
+        <div class="flex-1 flex flex-col p-5 fade-in justify-center">
+          <div class="text-center mb-6">
+            <div class="text-4xl mb-2">🌙</div>
+            <div class="text-xs font-bold text-sky-600 uppercase tracking-widest">Day ${state.day} 마무리</div>
+            <h2 class="text-xl font-black text-slate-900 mt-1">${city.name}의 밤, 어디서 묵을까요?</h2>
+            <p class="text-xs text-slate-500 mt-1">경비: <strong>${formatMoney(state.money)}</strong> · 체력: <strong>${state.stamina}%</strong></p>
+          </div>
+          <div class="space-y-3 mb-6">
+            ${HOTELS.map(h => `
+              <button onclick="selectHotel('${h.id}')" class="w-full text-left bg-white p-4 rounded-2xl border-2 border-slate-200 hover:border-sky-500 flex items-center gap-3.5">
+                <div class="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center text-2xl shrink-0">${h.icon}</div>
+                <div class="flex-1">
+                  <div class="font-bold text-sm text-slate-900">${h.name}</div>
+                  <div class="text-[11px] text-slate-500 mb-1">${h.desc}</div>
+                  <div class="flex gap-3 text-xs font-bold">
+                    <span>${formatMoney(h.cost)}</span>
+                    <span class="text-emerald-600">⚡+${h.stamina}</span>
+                    <span class="text-amber-500">⭐+${h.satisfaction}</span>
+                  </div>
+                </div>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderMoveScreen() {
+      const current = CITIES[state.currentCityId];
+      return `
+        <div class="flex-1 flex flex-col p-5 fade-in">
+          <div class="flex items-center justify-between mb-5">
+            <h2 class="text-xl font-black text-slate-900">다른 도시로 이동</h2>
+            <button onclick="state.screen='playing'; render();" class="px-3 py-1.5 rounded-lg bg-slate-200 text-xs font-bold text-slate-700">닫기</button>
+          </div>
+          <div class="space-y-3">
+            ${Object.values(CITIES).filter(c => c.id !== current.id).map(city => {
+              const moveCost = Math.round(city.flightCost * 0.7);
+              return `
+                <button onclick="moveCity('${city.id}')" class="w-full text-left bg-white p-4 rounded-2xl border border-slate-200 hover:border-sky-500 flex items-center justify-between">
+                  <div>
+                    <div class="font-bold text-base text-slate-900">${city.flag} ${city.name} ${city.has3D ? '<span class="text-[10px] bg-sky-100 text-sky-700 px-1.5 py-0.5 rounded-full">3D</span>' : ''}</div>
+                    <div class="text-xs text-slate-500 mt-0.5">물가: ${city.priceLevel}</div>
+                  </div>
+                  <div class="text-right text-sm font-black text-sky-600">${formatMoney(moveCost)}</div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSummaryScreen() {
+      const result = getGrade(state.satisfaction, state.visitedCities.length, state.money);
+      return `
+        <div class="flex-1 flex flex-col p-5 fade-in">
+          <div class="text-center mt-2 mb-5">
+            <span class="text-xs font-bold tracking-widest text-sky-600 uppercase">Travel Report</span>
+            <h1 class="text-2xl font-black text-slate-900 mt-1">귀국 정산 리포트</h1>
+          </div>
+          <div class="rounded-2xl border-2 ${result.bg} p-5 text-center mb-5">
+            <div class="text-xs font-bold text-slate-500 mb-1">최종 여행 등급</div>
+            <div class="text-5xl font-black ${result.color} mb-1">${result.grade}</div>
+            <div class="font-bold text-slate-800 text-sm">${result.title}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 mb-5 text-sm">
+            <div class="flex justify-between"><span class="text-slate-500">총 만족도</span><span class="font-black text-amber-500">⭐ ${state.satisfaction}</span></div>
+            <div class="flex justify-between"><span class="text-slate-500">남은 경비</span><span class="font-bold text-slate-800">${formatMoney(state.money)}</span></div>
+            <div class="flex justify-between"><span class="text-slate-500">방문 도시</span><span class="font-bold text-slate-800">${state.visitedCities.map(id => CITIES[id].flag + ' ' + CITIES[id].name).join(', ')}</span></div>
+          </div>
+          <div class="mt-auto">
+            <button onclick="resetGame()" class="w-full py-4 rounded-2xl bg-slate-900 text-white font-bold text-base shadow-lg">✈️ 새로운 여행 떠나기</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function render() {
+      const app = document.getElementById('app');
+      if (state.screen === 'booking') app.innerHTML = renderBookingScreen();
+      else if (state.screen === 'playing') app.innerHTML = renderPlayingScreen();
+      else if (state.screen === 'hotel') app.innerHTML = renderHotelScreen();
+      else if (state.screen === 'move') app.innerHTML = renderMoveScreen();
+      else if (state.screen === 'summary') app.innerHTML = renderSummaryScreen();
+    }
+
+    render();
+  </script>
+</body>
+</html>

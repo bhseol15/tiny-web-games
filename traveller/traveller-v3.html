@@ -1,0 +1,1920 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TRAVELLER v3 — 세계 4대 도시 3D 리얼 여행</title>
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <style>
+    :root {
+      --bg-outer: #0f172a;
+      --bg-app: #f8fafc;
+      --surface: #ffffff;
+      --surface-muted: #f1f5f9;
+      --border: #e2e8f0;
+      --text-main: #0f172a;
+      --text-sub: #475569;
+      --text-muted: #94a3b8;
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --accent: #f97316;
+      --success: #10b981;
+      --success-soft: #ecfdf5;
+      --warning: #f59e0b;
+      --warning-soft: #fffbeb;
+      --danger: #ef4444;
+      --danger-soft: #fef2f2;
+      --navy: #1e293b;
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", sans-serif;
+      background: linear-gradient(160deg, #0f172a 0%, #1e293b 100%);
+      color: var(--text-main);
+      min-height: 100dvh;
+      display: flex;
+      justify-content: center;
+      align-items: stretch;
+      overflow-x: hidden;
+    }
+
+    #app {
+      width: 100%;
+      max-width: 440px;
+      min-height: 100dvh;
+      background: var(--bg-app);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      box-shadow: 0 0 50px rgba(0, 0, 0, 0.45);
+      overflow-x: hidden;
+    }
+
+    .mono { font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+
+    /* Header / HUD */
+    .app-header {
+      background: var(--navy);
+      color: #fff;
+      padding: 16px 18px 14px;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+    .header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .city-badge { display: flex; align-items: center; gap: 8px; }
+    .city-flag { font-size: 24px; line-height: 1; }
+    .city-title { font-size: 16px; font-weight: 700; line-height: 1.2; }
+    .city-sub { font-size: 11px; color: #94a3b8; font-weight: 500; }
+    .day-pill {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .slot-dot { width: 7px; height: 7px; border-radius: 50%; background: #38bdf8; display: inline-block; }
+    .stats-grid { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 8px; }
+    .stat-box { background: rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 8px 10px; }
+    .stat-label { font-size: 10px; color: #cbd5e1; display: flex; justify-content: space-between; margin-bottom: 4px; }
+    .stat-value { font-size: 14px; font-weight: 700; color: #fff; }
+    .stat-bar-bg { height: 4px; background: rgba(255, 255, 255, 0.15); border-radius: 999px; margin-top: 5px; overflow: hidden; }
+    .stat-bar-fill { height: 100%; border-radius: 999px; transition: width 0.35s ease, background-color 0.35s ease; }
+
+    /* Main Scroll Area */
+    .main-content { flex: 1; padding: 16px; padding-bottom: 92px; overflow-y: auto; }
+    .main-content.no-nav { padding-bottom: 28px; }
+
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 14px;
+    }
+    .section-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-sub);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Hero Banner */
+    .hero-banner {
+      background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 50%, #f97316 100%);
+      color: #fff;
+      padding: 24px 20px 20px;
+      border-radius: 0 0 26px 26px;
+      margin-bottom: 16px;
+      position: relative;
+      overflow: hidden;
+    }
+    .hero-banner::after {
+      content: "🌍";
+      position: absolute;
+      right: -12px;
+      bottom: -24px;
+      font-size: 104px;
+      opacity: 0.14;
+      pointer-events: none;
+    }
+    .brand-tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      background: rgba(255, 255, 255, 0.2);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .hero-title { font-size: 23px; font-weight: 800; margin-bottom: 6px; letter-spacing: -0.02em; }
+    .hero-desc { font-size: 13px; color: rgba(255, 255, 255, 0.9); line-height: 1.45; }
+
+    /* Quick 3D Hub Grid */
+    .hub-3d-card {
+      background: linear-gradient(135deg, #fff7ed 0%, #eff6ff 100%);
+      border: 2px solid #fb923c;
+      border-radius: var(--radius-lg);
+      padding: 15px;
+      margin-bottom: 14px;
+      box-shadow: 0 6px 18px rgba(249, 115, 22, 0.12);
+    }
+    .badge-3d {
+      display: inline-block;
+      background: #ea580c;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+    .hub-3d-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .hub-3d-btn {
+      border: 2px solid #0f172a;
+      border-radius: 13px;
+      background: #fff;
+      padding: 10px;
+      text-align: left;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #0f172a;
+      transition: transform 0.1s ease;
+    }
+    .hub-3d-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #0f172a; }
+    .hub-3d-btn-top { font-size: 13px; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 5px; }
+    .hub-3d-btn-sub { font-size: 10.5px; color: #475569; margin-top: 3px; font-weight: 600; }
+
+    /* Boarding Pass */
+    .boarding-pass { background: var(--surface); border-radius: var(--radius-lg); border: 1px solid var(--border); box-shadow: var(--shadow-md); overflow: hidden; margin-bottom: 16px; }
+    .bp-top { background: var(--navy); color: #fff; padding: 16px 18px; }
+    .bp-route { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .bp-code { font-size: 26px; font-weight: 800; letter-spacing: 0.04em; }
+    .bp-city-name { font-size: 11px; color: #94a3b8; }
+    .bp-plane { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; color: #38bdf8; font-size: 14px; padding: 0 10px; }
+    .bp-line { flex: 1; height: 1px; border-top: 1px dashed rgba(255, 255, 255, 0.35); }
+    .bp-meta { display: flex; justify-content: space-between; font-size: 11px; color: #cbd5e1; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.1); }
+    .bp-divider { position: relative; height: 16px; background: var(--surface); display: flex; align-items: center; }
+    .bp-divider::before, .bp-divider::after { content: ""; position: absolute; width: 16px; height: 16px; border-radius: 50%; background: var(--bg-app); border: 1px solid var(--border); }
+    .bp-divider::before { left: -9px; }
+    .bp-divider::after { right: -9px; }
+    .bp-dashes { width: 100%; border-top: 2px dashed var(--border); margin: 0 12px; }
+    .bp-body { padding: 12px 18px 16px; }
+    .cost-row { display: flex; justify-content: space-between; align-items: center; font-size: 13px; padding: 5px 0; color: var(--text-sub); }
+    .cost-row.total { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 10px; font-weight: 700; font-size: 15px; color: var(--text-main); }
+
+    /* City Selector */
+    .city-list { display: grid; grid-template-columns: 1fr; gap: 8px; }
+    .city-option {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      border: 2px solid var(--border);
+      background: var(--surface);
+      cursor: pointer;
+      transition: all 0.18s ease;
+      text-align: left;
+      width: 100%;
+    }
+    .city-option:hover { border-color: #93c5fd; }
+    .city-option.selected { border-color: var(--primary); background: var(--primary-soft); }
+    .city-opt-left { display: flex; align-items: center; gap: 11px; }
+    .city-opt-flag { font-size: 26px; }
+    .city-opt-name { font-size: 15px; font-weight: 700; color: var(--text-main); }
+    .city-opt-tags { font-size: 11px; color: var(--text-sub); margin-top: 2px; }
+    .city-opt-right { text-align: right; }
+    .city-opt-price { font-size: 13px; font-weight: 700; color: var(--primary-dark); }
+    .cost-level { font-size: 10px; padding: 2px 6px; border-radius: 6px; background: var(--surface-muted); color: var(--text-sub); display: inline-block; margin-top: 3px; }
+    .badge-inline-3d { background: #ea580c; color: #fff; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 6px; margin-left: 4px; vertical-align: middle; }
+
+    /* Days & Tier Selector */
+    .preset-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
+    .preset-btn { padding: 8px 4px; border-radius: 10px; border: 1.5px solid var(--border); background: var(--surface); font-size: 12px; font-weight: 600; color: var(--text-sub); cursor: pointer; }
+    .preset-btn.active { border-color: var(--primary); background: var(--primary); color: #fff; }
+    .slider-wrap { display: flex; align-items: center; gap: 12px; }
+    input[type="range"] { flex: 1; accent-color: var(--primary); height: 6px; cursor: pointer; }
+    .days-badge { min-width: 58px; text-align: center; font-size: 15px; font-weight: 800; color: var(--primary-dark); background: var(--primary-soft); padding: 6px 8px; border-radius: 10px; }
+    .tier-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .tier-btn { border: 1.5px solid var(--border); border-radius: 12px; background: var(--surface); padding: 10px 6px; cursor: pointer; text-align: center; }
+    .tier-btn.active { border-color: var(--primary); background: var(--primary-soft); }
+    .tier-name { font-size: 12px; font-weight: 700; color: var(--text-main); }
+    .tier-amount { font-size: 11px; color: var(--primary-dark); font-weight: 600; margin-top: 3px; }
+
+    /* Buttons */
+    .btn-primary { width: 100%; padding: 15px; border: none; border-radius: 14px; background: var(--primary); color: #fff; font-size: 16px; font-weight: 700; cursor: pointer; box-shadow: 0 6px 16px rgba(37, 99, 235, 0.28); }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-primary:disabled { background: #94a3b8; box-shadow: none; cursor: not-allowed; }
+    .btn-secondary { width: 100%; padding: 12px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text-main); font-size: 14px; font-weight: 600; cursor: pointer; }
+
+    /* Action Cards */
+    .time-banner { display: flex; justify-content: space-between; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px 14px; margin-bottom: 12px; }
+    .time-slots { display: flex; gap: 6px; }
+    .slot-chip { font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 8px; background: var(--surface-muted); color: var(--text-muted); }
+    .slot-chip.active { background: var(--primary); color: #fff; }
+    .slot-chip.done { background: var(--success-soft); color: var(--success); }
+
+    .action-card { background: var(--surface); border: 1.5px solid var(--border); border-radius: var(--radius-md); padding: 14px; margin-bottom: 10px; cursor: pointer; transition: all 0.15s ease; display: block; width: 100%; text-align: left; }
+    .action-card.featured-3d { border: 2px solid #f97316; background: linear-gradient(135deg, #ffffff 0%, #fff7ed 100%); box-shadow: 0 4px 14px rgba(249, 115, 22, 0.15); }
+    .action-card:hover:not(:disabled) { border-color: var(--primary); transform: translateY(-1px); }
+    .action-card:disabled { opacity: 0.55; cursor: not-allowed; background: var(--surface-muted); }
+    .action-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
+    .action-title-wrap { display: flex; align-items: center; gap: 8px; }
+    .action-icon { font-size: 20px; width: 34px; height: 34px; border-radius: 10px; background: var(--surface-muted); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .action-name { font-size: 14px; font-weight: 700; color: var(--text-main); }
+    .action-desc { font-size: 12px; color: var(--text-sub); line-height: 1.4; margin-bottom: 10px; }
+    .tag-pill { font-size: 10px; font-weight: 700; padding: 3px 7px; border-radius: 6px; white-space: nowrap; }
+    .tag-sight { background: #eff6ff; color: #1d4ed8; }
+    .tag-food { background: #fff7ed; color: #c2410c; }
+    .tag-exp { background: #f5f3ff; color: #6d28d9; }
+    .tag-rest { background: #ecfdf5; color: #047857; }
+    .tag-shop { background: #fdf2f8; color: #be185d; }
+    .tag-3d { background: #ea580c; color: #fff; }
+    .tag-done { background: #e2e8f0; color: #475569; margin-left: 4px; }
+    .action-effects { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11px; font-weight: 600; }
+    .eff-pill { padding: 3px 8px; border-radius: 6px; background: var(--surface-muted); color: var(--text-sub); }
+    .eff-cost { color: #b91c1c; background: #fef2f2; }
+    .eff-free { color: #047857; background: #ecfdf5; }
+    .eff-stam-down { color: #b45309; background: #fffbeb; }
+    .eff-stam-up { color: #047857; background: #ecfdf5; }
+    .eff-sat { color: #1d4ed8; background: #eff6ff; }
+
+    /* Bottom Navigation */
+    .bottom-nav { position: fixed; bottom: 0; width: 100%; max-width: 440px; background: var(--surface); border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(3, 1fr); padding: 8px 6px calc(8px + env(safe-area-inset-bottom)); z-index: 30; }
+    .nav-btn { border: none; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 600; color: var(--text-muted); cursor: pointer; padding: 4px; border-radius: 10px; }
+    .nav-btn.active { color: var(--primary); }
+    .nav-icon { font-size: 19px; line-height: 1; }
+
+    /* Toast & Modal */
+    .toast-area { position: fixed; top: 108px; left: 50%; transform: translateX(-50%); width: calc(100% - 32px); max-width: 408px; z-index: 95; pointer-events: none; }
+    .toast { background: rgba(15, 23, 42, 0.94); color: #fff; padding: 12px 14px; border-radius: 12px; font-size: 13px; line-height: 1.4; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25); animation: slideDown 0.25s ease; }
+    @keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; padding: 18px; z-index: 80; }
+    .modal-card { width: 100%; max-width: 400px; background: var(--surface); border-radius: 22px; padding: 20px; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3); max-height: 88dvh; overflow-y: auto; }
+    .modal-badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px; margin-bottom: 10px; }
+    .modal-title { font-size: 18px; font-weight: 800; margin-bottom: 6px; }
+    .modal-desc { font-size: 13px; color: var(--text-sub); line-height: 1.5; margin-bottom: 16px; }
+    .choice-btn { width: 100%; text-align: left; padding: 13px 14px; border-radius: 13px; border: 1.5px solid var(--border); background: var(--surface); margin-bottom: 8px; cursor: pointer; }
+    .choice-btn:hover:not(:disabled) { border-color: var(--primary); background: var(--primary-soft); }
+    .choice-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .choice-title { font-size: 14px; font-weight: 700; color: var(--text-main); margin-bottom: 3px; }
+    .choice-sub { font-size: 12px; color: var(--text-sub); }
+
+    /* Stamps & Log & Report */
+    .stamps-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+    .stamp { border: 2px dashed #3b82f6; color: #1d4ed8; background: #eff6ff; padding: 6px 11px; border-radius: 10px; font-size: 12px; font-weight: 800; transform: rotate(-2deg); }
+    .stamp:nth-child(even) { border-color: #ea580c; color: #c2410c; background: #fff7ed; transform: rotate(2deg); }
+    .log-item { padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+    .log-item:last-child { border-bottom: none; }
+    .log-meta { font-size: 11px; color: var(--text-muted); font-weight: 600; margin-bottom: 2px; }
+    .grade-circle { width: 84px; height: 84px; border-radius: 50%; margin: 0 auto 12px; display: flex; align-items: center; justify-content: center; font-size: 40px; font-weight: 900; color: #fff; }
+    .grade-S { background: linear-gradient(135deg, #f59e0b, #ea580c); }
+    .grade-A { background: linear-gradient(135deg, #2563eb, #0ea5e9); }
+    .grade-B { background: linear-gradient(135deg, #10b981, #059669); }
+    .grade-C { background: linear-gradient(135deg, #64748b, #475569); }
+    .grade-D { background: linear-gradient(135deg, #ef4444, #b91c1c); }
+    .report-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
+    .report-stat { background: var(--surface-muted); border-radius: 12px; padding: 12px; text-align: center; }
+    .report-stat-label { font-size: 11px; color: var(--text-sub); margin-bottom: 4px; }
+    .report-stat-val { font-size: 16px; font-weight: 800; color: var(--text-main); }
+    .warning-box { background: var(--warning-soft); border: 1px solid #fde68a; color: #92400e; padding: 10px 12px; border-radius: 12px; font-size: 12px; margin-bottom: 12px; }
+    .danger-box { background: var(--danger-soft); border: 1px solid #fecaca; color: #991b1b; padding: 10px 12px; border-radius: 12px; font-size: 12px; margin-bottom: 12px; }
+
+    /* =========================================================
+       UNIVERSAL 3D COURSE EXPERIENCE OVERLAY
+       ========================================================= */
+    #world3d-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: #0f172a;
+      display: none;
+      justify-content: center;
+      align-items: stretch;
+    }
+    #world3d-overlay.active { display: flex; }
+    .world3d-shell {
+      width: 100%;
+      max-width: 440px;
+      height: 100dvh;
+      position: relative;
+      overflow: hidden;
+      background: #0f172a;
+      user-select: none;
+      touch-action: none;
+    }
+    #world3d-canvas-wrap { position: absolute; inset: 0; }
+    #world3d-canvas-wrap canvas { width: 100% !important; height: 100% !important; display: block; }
+
+    .hud3d-top { position: absolute; top: 0; left: 0; right: 0; padding: 12px 12px 0; pointer-events: none; z-index: 10; }
+    .hud3d-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .hud3d-title { background: rgba(15, 23, 42, 0.85); color: #fff; padding: 7px 12px; border-radius: 999px; font-size: 12px; font-weight: 800; border: 2px solid #fff; box-shadow: 0 3px 0 #0f172a; pointer-events: auto; }
+    .hud3d-exit { background: #ef4444; color: #fff; border: 2px solid #0f172a; border-radius: 999px; padding: 7px 12px; font-size: 12px; font-weight: 800; cursor: pointer; pointer-events: auto; box-shadow: 0 3px 0 #0f172a; }
+
+    .mission-panel { background: rgba(255, 255, 255, 0.93); border: 2.5px solid #0f172a; border-radius: 14px; padding: 9px 12px; box-shadow: 0 4px 0 #0f172a; pointer-events: auto; }
+    .mission-header { font-size: 11px; font-weight: 900; color: #ea580c; display: flex; justify-content: space-between; margin-bottom: 5px; }
+    .mission-item { font-size: 11.5px; font-weight: 700; color: #1e293b; display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+    .mission-item.done { color: #10b981; text-decoration: line-through; }
+
+    #stamp3d-banner {
+      position: absolute;
+      top: 34%;
+      left: 50%;
+      transform: translate(-50%, -50%) rotate(-5deg) scale(0.8);
+      z-index: 25;
+      padding: 10px 22px;
+      border-radius: 12px;
+      border: 4px solid #0f172a;
+      font-size: 22px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      box-shadow: 0 6px 0 #0f172a;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      white-space: nowrap;
+    }
+    #stamp3d-banner.show { opacity: 1; transform: translate(-50%, -50%) rotate(-4deg) scale(1); }
+    #stamp3d-banner.right { background: #22c55e; color: #fff; }
+    #stamp3d-banner.wrong { background: #ef4444; color: #fff; }
+
+    #sub3d-box { position: absolute; bottom: 168px; left: 50%; transform: translateX(-50%); width: calc(100% - 32px); text-align: center; z-index: 18; pointer-events: none; }
+    .sub3d-pill { display: inline-block; background: rgba(15, 23, 42, 0.9); color: #fef08a; border: 2.5px solid #0f172a; padding: 8px 14px; border-radius: 12px; font-size: 13px; font-weight: 800; line-height: 1.35; box-shadow: 0 4px 0 rgba(0,0,0,0.45); }
+
+    #fp-hand { position: absolute; right: 12px; bottom: 92px; width: 145px; height: 145px; z-index: 12; pointer-events: none; transition: transform 0.2s ease; }
+    #fp-hand.bob { animation: handBob 0.42s infinite alternate ease-in-out; }
+    #fp-hand.eat-anim { transform: translate(-45px, -30px) scale(1.15) rotate(-14deg); }
+    @keyframes handBob { from { transform: translateY(0px) rotate(0deg); } to { transform: translateY(8px) rotate(2deg); } }
+
+    #flash3d { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 40; transition: opacity 0.25s ease; }
+    #flash3d.flash { opacity: 0.92; transition: none; }
+
+    .hud3d-controls { position: absolute; bottom: 16px; left: 14px; right: 14px; display: flex; justify-content: space-between; align-items: flex-end; z-index: 20; pointer-events: none; }
+    .joystick-zone { width: 112px; height: 112px; border-radius: 50%; background: rgba(15, 23, 42, 0.35); border: 3px solid rgba(255, 255, 255, 0.75); position: relative; pointer-events: auto; touch-action: none; }
+    .joystick-knob { width: 46px; height: 46px; border-radius: 50%; background: #ffffff; border: 3px solid #0f172a; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); box-shadow: 0 3px 0 #0f172a; }
+
+    .action3d-stack { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: auto; }
+    .btn-interact3d { background: #facc15; color: #0f172a; border: 3px solid #0f172a; border-radius: 16px; padding: 12px 18px; font-size: 14px; font-weight: 900; box-shadow: 0 4px 0 #0f172a; cursor: pointer; min-width: 136px; text-align: center; transition: transform 0.1s ease; }
+    .btn-interact3d:active { transform: translateY(2px); box-shadow: 0 2px 0 #0f172a; }
+    .btn-interact3d.secondary { background: #fff; font-size: 12px; padding: 8px 14px; min-width: 110px; }
+    .btn-interact3d.finish { background: #22c55e; color: #fff; }
+    .btn-interact3d:disabled { opacity: 0.45; background: #cbd5e1; cursor: default; }
+
+    .controls-hint { position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%); font-size: 10px; color: rgba(255,255,255,0.85); text-shadow: 0 1px 3px rgba(0,0,0,0.8); z-index: 15; pointer-events: none; white-space: nowrap; }
+    .crosshair3d { position: absolute; top: 50%; left: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border: 2px solid rgba(255,255,255,0.9); border-radius: 50%; box-shadow: 0 0 4px rgba(0,0,0,0.8); pointer-events: none; z-index: 8; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="toast-root" class="toast-area"></div>
+  <div id="modal-root"></div>
+
+  <!-- UNIVERSAL 3D EXPERIENCE OVERLAY -->
+  <div id="world3d-overlay">
+    <div class="world3d-shell" id="world3d-shell">
+      <div id="world3d-canvas-wrap"></div>
+      <div class="crosshair3d"></div>
+      <div id="flash3d"></div>
+
+      <div class="hud3d-top">
+        <div class="hud3d-bar">
+          <div class="hud3d-title" id="hud3d-course-title">🍊 3D 여행 코스</div>
+          <button class="hud3d-exit" onclick="exitWorld3D(false)">나가기</button>
+        </div>
+        <div class="mission-panel">
+          <div class="mission-header">
+            <span id="mission-header-title">3D 코스 체험 미션</span>
+            <span id="mission-progress" class="mono">0 / 4</span>
+          </div>
+          <div class="mission-item" id="m-order">⬜ 1. 주문하기</div>
+          <div class="mission-item" id="m-eat">⬜ 2. 자리에 앉아 먹기</div>
+          <div class="mission-item" id="m-trash">⬜ 3. 깔끔하게 정리하기</div>
+          <div class="mission-item" id="m-photo">⬜ 4. 랜드마크 인증샷 찍기</div>
+        </div>
+      </div>
+
+      <div id="stamp3d-banner">RIGHT WAY!</div>
+      <div id="sub3d-box"></div>
+      <div id="fp-hand"></div>
+
+      <div class="hud3d-controls">
+        <div class="joystick-zone" id="joystick-zone">
+          <div class="joystick-knob" id="joystick-knob"></div>
+        </div>
+        <div class="action3d-stack">
+          <button class="btn-interact3d secondary" id="btn-walkeat" style="display:none;" onclick="tryWalkEat()">🚶 걸으면서 먹기</button>
+          <button class="btn-interact3d" id="btn-interact" onclick="trigger3DInteract()" disabled>가까이 이동하세요</button>
+        </div>
+      </div>
+      <div class="controls-hint">좌측 조이스틱/WASD 이동 · 화면 드래그 시점 회전</div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // 0. WEB AUDIO SFX
+    // =========================================================
+    const SFX = {
+      ctx: null,
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+      },
+      tone(freq, dur, type = 'sine', vol = 0.14, delay = 0) {
+        this.init();
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, this.ctx.currentTime + delay);
+        gain.gain.setValueAtTime(vol, this.ctx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + delay + dur);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(this.ctx.currentTime + delay);
+        osc.stop(this.ctx.currentTime + delay + dur);
+      },
+      coin() { this.tone(987, 0.1, 'triangle', 0.15, 0); this.tone(1318, 0.22, 'triangle', 0.15, 0.09); },
+      eat() { this.tone(320, 0.08, 'square', 0.08, 0); this.tone(420, 0.09, 'square', 0.08, 0.1); this.tone(520, 0.12, 'triangle', 0.1, 0.2); },
+      right() { this.tone(523, 0.12, 'triangle', 0.16, 0); this.tone(659, 0.12, 'triangle', 0.16, 0.1); this.tone(784, 0.25, 'triangle', 0.18, 0.2); },
+      wrong() { this.tone(200, 0.18, 'sawtooth', 0.14, 0); this.tone(150, 0.28, 'sawtooth', 0.14, 0.16); },
+      shutter() { this.tone(1200, 0.04, 'square', 0.12, 0); this.tone(600, 0.07, 'triangle', 0.1, 0.05); }
+    };
+
+    // =========================================================
+    // 1. 3D COURSE CONFIGS FOR ALL 4 CITIES
+    // =========================================================
+    const COURSES_3D = {
+      jeju: {
+        cityId: 'jeju',
+        actionId: 'cju_3d_market',
+        cost: 12000,
+        title: '🍊 제주 동문시장 3D 먹자골목',
+        shortName: '제주 동문시장',
+        shortSub: '흑돼지 꼬치 · 돌하르방',
+        skyColor: 0x7dd3fc,
+        fogColor: 0xbae6fd,
+        ambientIntensity: 0.85,
+        groundBase: '#e7e5e4',
+        groundLine: '#a8a29e',
+        wallColor: 0x57534e,
+        archTitle: '🍊 제주 동문시장 먹자골목',
+        archSub: 'JEJU DONGMUN MARKET 3D',
+        archColor: 0x9a3412,
+        archAccent: '#ea580c',
+        lanternColors: [0xef4444, 0xf97316, 0xfacc15],
+        stall1: { title: '🐷 흑돼지 꼬치 · 한라봉', sub: '흑돼지 꼬치 ₩6,000\n한라봉 주스 ₩6,000', awning: 0xf97316, vendor: 0x2563eb },
+        stall2: { title: '🍊 제주 감귤 기념품', sub: '오메기떡 · 한라봉초콜릿', awning: 0x0ea5e9, vendor: 0xec4899 },
+        benchColor: 0xdc2626,
+        binTitle: '꼬치 · 컵 통',
+        binSub: '다 먹은 꼬치 쏙!',
+        photoTitle: '📸 돌하르방 포토존',
+        photoSub: '제주 여행 인증샷!',
+        treeType: 'tangerine',
+        landmarkType: 'hareubang',
+        itemType: 'skewer',
+        missions: [
+          '1. 노점에서 흑돼지 꼬치 주문하기',
+          '2. 벤치에 앉아서 깔끔하게 먹기',
+          '3. 다 먹은 꼬치 수거함에 버리기',
+          '4. 돌하르방 포토존 기념사진 찍기'
+        ],
+        labels: {
+          order: '🍢 흑돼지 꼬치 주문',
+          bench: '🪑 벤치에 앉아 먹기',
+          trash: '🗑️ 꼬치 수거함에 버리기',
+          photo: '📸 돌하르방 인증샷 찍기'
+        },
+        msgs: {
+          welcome: '🍊 제주 동문시장에 오신 걸 환영해요! 왼쪽 노점으로 걸어가 흑돼지 꼬치를 주문해보세요.',
+          orderDone: '🐷 사장님: "흑돼지 꼬치 나왔습니다! 오른쪽 벤치에 앉아서 맛있게 드세요~"',
+          walkEat: '📢 "걸으면서 드시면 다른 관광객 옷에 소스가 묻어요! 오른쪽 벤치에서 드세요!"',
+          bump: '😱 관광객: "어머, 내 옷에 소스가!! 꼬치 들고 걸을 땐 조심해서 벤치로 가세요!"',
+          eatDone: '😋 벤치에 앉아 깔끔하게 완식! 이제 앞쪽 초록색 꼬치통에 버려주세요.',
+          trashDone: '♻️ 빈 꼬치를 쏙 버렸어요! 이제 골목 끝 돌하르방 포토존으로 가볼까요?',
+          photoDone: '📸 돌하르방과 멋진 제주 인증샷 완료!'
+        }
+      },
+      tokyo: {
+        cityId: 'tokyo',
+        actionId: 'tyo_3d_asakusa',
+        cost: 15000,
+        title: '⛩️ 도쿄 아사쿠사 나카미세 3D',
+        shortName: '도쿄 아사쿠사',
+        shortSub: '삼색 당고 · 카미나리몬',
+        skyColor: 0xfde68a,
+        fogColor: 0xfef3c7,
+        ambientIntensity: 0.88,
+        groundBase: '#d6d3d1',
+        groundLine: '#78716c',
+        wallColor: 0x7f1d1d,
+        archTitle: '⛩️ 아사쿠사 나카미세 거리',
+        archSub: 'ASAKUSA NAKAMISE 3D',
+        archColor: 0xdc2626,
+        archAccent: '#b91c1c',
+        lanternColors: [0xdc2626, 0xffffff, 0xdc2626],
+        stall1: { title: '🍡 아사쿠사 삼색 당고', sub: '수제 당고 ₩5,000\n말차 라떼 ₩6,000', awning: 0xb91c1c, vendor: 0x1e3a8a },
+        stall2: { title: '🏮 기모노 & 오마모리', sub: '행운 부적 · 부채 기념품', awning: 0x0f766e, vendor: 0xf43f5e },
+        benchColor: 0x991b1b,
+        binTitle: '노점 꼬치통',
+        binSub: '매장 옆 수거함!',
+        photoTitle: '📸 카미나리몬 포토존',
+        photoSub: '센소지 대형 등불!',
+        treeType: 'sakura',
+        landmarkType: 'kaminarimon',
+        itemType: 'dango',
+        missions: [
+          '1. 노점에서 삼색 당고 주문하기',
+          '2. 쉼터 벤치에 앉아 먹기 (타베아루키 금지!)',
+          '3. 다 먹은 당고 꼬치 수거함에 버리기',
+          '4. 카미나리몬 대형 등불 인증샷 찍기'
+        ],
+        labels: {
+          order: '🍡 삼색 당고 주문',
+          bench: '🪑 벤치에 앉아 먹기',
+          trash: '🗑️ 꼬치 수거함에 버리기',
+          photo: '📸 카미나리몬 인증샷 찍기'
+        },
+        msgs: {
+          welcome: '⛩️ 도쿄 아사쿠사에 도착했습니다! 왼쪽 노점에서 일본 전통 삼색 당고를 주문해보세요.',
+          orderDone: '🍡 점원: "이랏샤이마세! 일본에서는 걸으면서 먹지 않고 벤치에서 먹는 게 매너예요!"',
+          walkEat: '📢 "일본에서는 타베아루키(걸으면서 먹기)가 실례예요! 오른쪽 벤치에서 드세요!"',
+          bump: '😱 기모노 관광객: "스미마셍! 당고가 옷에 묻었어요! 벤치에서 드셔주세요!"',
+          eatDone: '😋 쫀득한 삼색 당고 완식! 이제 앞쪽 수거함에 꼬치를 깔끔히 버려주세요.',
+          trashDone: '♻️ 매너 만점! 이제 골목 끝 카미나리몬 대형 등불 앞에서 인증샷을 찍어볼까요?',
+          photoDone: '📸 아사쿠사 카미나리몬 앞에서 완벽한 도쿄 인증샷!'
+        }
+      },
+      bangkok: {
+        cityId: 'bangkok',
+        actionId: 'bkk_3d_khaosan',
+        cost: 10000,
+        title: '🛕 방콕 카오산 야시장 3D',
+        shortName: '방콕 야시장',
+        shortSub: '망고밥 · 황금 툭툭',
+        skyColor: 0x1e1b4b,
+        fogColor: 0x312e81,
+        ambientIntensity: 0.72,
+        groundBase: '#475569',
+        groundLine: '#334155',
+        wallColor: 0x312e81,
+        archTitle: '🌙 방콕 카오산 야시장',
+        archSub: 'BANGKOK NIGHT MARKET 3D',
+        archColor: 0x7c3aed,
+        archAccent: '#d97706',
+        lanternColors: [0xfacc15, 0xec4899, 0x22d3ee],
+        stall1: { title: '🥭 망고 스티키 라이스', sub: '달콤 망고밥 ₩5,000\n땡모반 주스 ₩4,000', awning: 0xd97706, vendor: 0x059669 },
+        stall2: { title: '🐘 코끼리 바지 & 야돔', sub: '방콕 야시장 필수템!', awning: 0xdb2777, vendor: 0x7c3aed },
+        benchColor: 0x0284c7,
+        binTitle: '야시장 분리수거',
+        binSub: '빈 용기 쏙!',
+        photoTitle: '📸 황금 툭툭 포토존',
+        photoSub: '방콕 야시장 인증샷!',
+        treeType: 'palm',
+        landmarkType: 'tuktuk',
+        itemType: 'mango',
+        missions: [
+          '1. 야시장 노점에서 망고밥 주문하기',
+          '2. 야시장 테이블에 앉아 맛있게 먹기',
+          '3. 빈 용기 분리수거함에 버리기',
+          '4. 황금 툭툭 포토존 기념사진 찍기'
+        ],
+        labels: {
+          order: '🥭 망고밥 주문하기',
+          bench: '🪑 테이블에 앉아 먹기',
+          trash: '🗑️ 빈 용기 버리기',
+          photo: '📸 황금 툭툭 인증샷 찍기'
+        },
+        msgs: {
+          welcome: '🌙 화려한 방콕 야시장의 밤! 왼쪽 노점에서 달콤한 망고 스티키 라이스를 주문해보세요.',
+          orderDone: '🥭 사장님: "사와디캅! 맛있는 망고밥 나왔어요~ 오른쪽 테이블에 앉아서 드세요!"',
+          walkEat: '📢 "북적이는 야시장에서 걸으며 먹으면 쏟아져요! 오른쪽 테이블에서 드세요!"',
+          bump: '😱 여행객: "앗! 코코넛 밀크가 튀었어요! 테이블에 앉아서 천천히 드세요!"',
+          eatDone: '😋 달콤한 망고밥 꿀맛! 이제 앞쪽 분리수거함에 빈 용기를 버려주세요.',
+          trashDone: '♻️ 깔끔하게 정리 완료! 이제 야시장 끝 황금 툭툭 앞에서 인증샷을 남겨요!',
+          photoDone: '📸 화려한 방콕 야시장 황금 툭툭 인증샷 완성!'
+        }
+      },
+      paris: {
+        cityId: 'paris',
+        actionId: 'par_3d_montmartre',
+        cost: 18000,
+        title: '🗼 파리 몽마르트 카페 거리 3D',
+        shortName: '파리 몽마르트',
+        shortSub: '크루아상 · 에펠탑 뷰',
+        skyColor: 0xfdba74,
+        fogColor: 0xfed7aa,
+        ambientIntensity: 0.85,
+        groundBase: '#cbd5e1',
+        groundLine: '#64748b',
+        wallColor: 0x334155,
+        archTitle: '🥐 파리 몽마르트 카페 거리',
+        archSub: 'PARIS MONTMARTRE 3D',
+        archColor: 0x1e3a8a,
+        archAccent: '#1d4ed8',
+        lanternColors: [0xfef08a, 0xffffff, 0xfef08a],
+        stall1: { title: '🥐 파리 블랑제리 카페', sub: '버터 크루아상 ₩6,000\n에스프레소 ₩5,000', awning: 0x1e40af, vendor: 0x0f172a },
+        stall2: { title: '🎨 몽마르트 화가 공방', sub: '파리 풍경 수채화 · 엽서', awning: 0x9f1239, vendor: 0x4f46e5 },
+        benchColor: 0x1e3a8a,
+        binTitle: '트레이 반납대',
+        binSub: '메르시! 깔끔 정리',
+        photoTitle: '📸 에펠탑 뷰 포토존',
+        photoSub: '파리의 낭만 인증샷!',
+        treeType: 'cypress',
+        landmarkType: 'eiffel',
+        itemType: 'croissant',
+        missions: [
+          '1. 블랑제리에서 크루아상 주문하기',
+          '2. 노천 테라스에 앉아 여유롭게 즐기기',
+          '3. 트레이 반납대에 깔끔하게 정리하기',
+          '4. 에펠탑 전망 포토존 인증샷 찍기'
+        ],
+        labels: {
+          order: '🥐 크루아상 주문하기',
+          bench: '☕ 테라스에 앉아 먹기',
+          trash: '🗑️ 트레이 반납하기',
+          photo: '📸 에펠탑 인증샷 찍기'
+        },
+        msgs: {
+          welcome: '🌇 노을이 지는 파리 몽마르트 거리! 왼쪽 블랑제리에서 갓 구운 크루아상을 주문해보세요.',
+          orderDone: '🥐 파티시에: "봉주르! 바삭한 크루아상입니다. 오른쪽 노천 테라스에서 여유를 즐기세요!"',
+          walkEat: '📢 "파리지앵처럼 노천 테라스에 앉아 여유롭게 즐겨보세요! 걸으면 부스러기가 떨어져요!"',
+          bump: '😱 파리지앵: "파르동! 크루아상 부스러기가! 오른쪽 테라스 자리가 비어있어요!"',
+          eatDone: '😋 버터 향 가득한 파리 크루아상 완식! 앞쪽 반납대에 트레이를 정리해주세요.',
+          trashDone: '♻️ 트레 비앙(Très bien)! 이제 거리 끝 에펠탑 전망 포토존으로 가볼까요?',
+          photoDone: '📸 황금빛 노을과 에펠탑 앞에서 완벽한 파리 인생샷!'
+        }
+      }
+    };
+
+    // =========================================================
+    // 2. REAL-WORLD DESTINATION & ACTION DATA
+    // =========================================================
+    const CITIES = {
+      jeju: {
+        id: 'jeju', code: 'CJU', name: '제주도', country: '대한민국', flag: '🍊', has3D: true,
+        flightFromICN: 135000, costLabel: '국내 물가', vibe: '3D 동문시장 · 돌하르방 · 흑돼지',
+        lodging: [
+          { name: '제주시 감성 게스트하우스', cost: 42000, stam: 34, sat: 4, desc: '가성비 좋은 여행자 숙소' },
+          { name: '애월 오션뷰 부티크 호텔', cost: 145000, stam: 58, sat: 10, desc: '에메랄드빛 제주 바다 전망' },
+          { name: '중문 5성급 리조트 풀빌라', cost: 360000, stam: 86, sat: 18, desc: '인피니티 풀과 최고급 조식' }
+        ],
+        actions: [
+          { id: 'cju_3d_market', is3D: true, course3D: 'jeju', icon: '🎮', name: '동문시장 먹자골목 3D 체험', tag: '3d', tagLabel: '3D 체험', desc: '1인칭 3D로 제주 골목을 걸으며 흑돼지 꼬치 주문·벤치 식사·돌하르방 포토존 플레이!', cost: 12000, stam: -14, sat: 32 },
+          { id: 'cju_seongsan', icon: '🌋', name: '성산일출봉 트레킹', tag: 'sight', tagLabel: '관광', desc: '유네스코 세계자연유산 분화구 정상 감상', cost: 5000, stam: -26, sat: 24 },
+          { id: 'cju_blackpork', icon: '🥓', name: '제주 흑돼지 숯불구이', tag: 'food', tagLabel: '미식', desc: '멜젓에 찍어 먹는 두툼한 제주 흑돼지', cost: 58000, stam: 14, sat: 26 },
+          { id: 'cju_aewol', icon: '☕', name: '애월 해안도로 오션뷰 카페', tag: 'rest', tagLabel: '휴식', desc: '한라봉 에이드와 함께 제주 노을 감상', cost: 16000, stam: 28, sat: 16 },
+          { id: 'cju_olle', icon: '🚶', name: '제주 올레길 무료 산책', tag: 'rest', tagLabel: '휴식', desc: '현무암 돌담과 바닷바람 맞으며 힐링', cost: 0, stam: 12, sat: 10 }
+        ]
+      },
+      tokyo: {
+        id: 'tokyo', code: 'TYO', name: '도쿄', country: '일본', flag: '🇯🇵', has3D: true,
+        flightFromICN: 320000, costLabel: '물가 보통', vibe: '3D 아사쿠사 · 미식 · 야경',
+        lodging: [
+          { name: '캡슐 호텔', cost: 48000, stam: 32, sat: 2, desc: '가성비 최고, 깔끔한 1인실' },
+          { name: '신주쿠 비즈니스 호텔', cost: 135000, stam: 55, sat: 6, desc: '역세권 위치와 편안한 침대' },
+          { name: '도쿄타워 뷰 5성급 호텔', cost: 340000, stam: 80, sat: 15, desc: '야경과 조식이 완벽한 호캉스' }
+        ],
+        actions: [
+          { id: 'tyo_3d_asakusa', is3D: true, course3D: 'tokyo', icon: '🎮', name: '아사쿠사 나카미세 거리 3D 체험', tag: '3d', tagLabel: '3D 체험', desc: '1인칭 3D로 벚꽃 흩날리는 아사쿠사를 걸으며 삼색 당고·카미나리몬 포토존 플레이!', cost: 15000, stam: -14, sat: 34 },
+          { id: 'tyo_ramen', icon: '🍜', name: '로컬 라멘 & 이자카야', tag: 'food', tagLabel: '미식', desc: '진한 돈코츠 라멘과 생맥주 한 잔', cost: 28000, stam: 6, sat: 16 },
+          { id: 'tyo_shibuya', icon: '🌃', name: '시부야 스카이 전망대', tag: 'sight', tagLabel: '관광', desc: '도쿄 도심 360도 파노라마 야경 감상', cost: 32000, stam: -15, sat: 20 },
+          { id: 'tyo_omakase', icon: '🍣', name: '긴자 스시 오마카세', tag: 'food', tagLabel: '미식', desc: '장인이 쥐어주는 제철 스시 코스', cost: 165000, stam: 8, sat: 30 },
+          { id: 'tyo_walk', icon: '🚶', name: '골목길 무료 산책', tag: 'rest', tagLabel: '휴식', desc: '도쿄의 감성적인 주택가 골목 구경', cost: 0, stam: 10, sat: 6 }
+        ]
+      },
+      bangkok: {
+        id: 'bangkok', code: 'BKK', name: '방콕', country: '태국', flag: '🇹🇭', has3D: true,
+        flightFromICN: 460000, costLabel: '물가 저렴', vibe: '3D 카오산 야시장 · 마사지 · 사원',
+        lodging: [
+          { name: '카오산 게스트하우스', cost: 26000, stam: 30, sat: 2, desc: '배낭여행자들의 활기찬 숙소' },
+          { name: '수쿰빗 부티크 호텔', cost: 85000, stam: 55, sat: 8, desc: '루프탑 수영장이 있는 가성비 호텔' },
+          { name: '차오프라야 5성급 호텔', cost: 240000, stam: 85, sat: 18, desc: '강변 뷰와 최고급 조식 뷔페' }
+        ],
+        actions: [
+          { id: 'bkk_3d_khaosan', is3D: true, course3D: 'bangkok', icon: '🎮', name: '카오산 야시장 거리 3D 체험', tag: '3d', tagLabel: '3D 체험', desc: '1인칭 3D로 밤의 방콕 야시장을 걸으며 망고밥·황금 툭툭 포토존 플레이!', cost: 10000, stam: -14, sat: 34 },
+          { id: 'bkk_palace', icon: '🛕', name: '왕궁 & 왓 아룬 투어', tag: 'sight', tagLabel: '관광', desc: '황금빛 왕궁과 새벽 사원의 웅장한 풍경', cost: 25000, stam: -24, sat: 19 },
+          { id: 'bkk_massage', icon: '💆', name: '전통 타이 아로마 마사지', tag: 'rest', tagLabel: '휴식', desc: '2시간 동안 여행 피로를 싹 풀어주는 힐링', cost: 35000, stam: 38, sat: 18 },
+          { id: 'bkk_rooftop', icon: '🍸', name: '스카이 루프탑 바', tag: 'exp', tagLabel: '체험', desc: '60층 높이에서 방콕 야경과 칵테일', cost: 75000, stam: -10, sat: 24 },
+          { id: 'bkk_park', icon: '🌴', name: '룸피니 공원 무료 휴식', tag: 'rest', tagLabel: '휴식', desc: '도심 속 초록 공원 그늘에서 쉬어가기', cost: 0, stam: 14, sat: 6 }
+        ]
+      },
+      paris: {
+        id: 'paris', code: 'CDG', name: '파리', country: '프랑스', flag: '🇫🇷', has3D: true,
+        flightFromICN: 1120000, costLabel: '물가 높음', vibe: '3D 몽마르트 · 에펠탑 · 예술',
+        lodging: [
+          { name: '몽마르트 호스텔', cost: 72000, stam: 30, sat: 2, desc: '다인실이지만 파리 감성 가득' },
+          { name: '마레지구 부티크 호텔', cost: 210000, stam: 56, sat: 8, desc: '걸어서 명소 이동 가능한 감성 숙소' },
+          { name: '샹젤리제 럭셔리 호텔', cost: 480000, stam: 82, sat: 18, desc: '에펠탑 뷰가 펼쳐지는 꿈의 숙소' }
+        ],
+        actions: [
+          { id: 'par_3d_montmartre', is3D: true, course3D: 'paris', icon: '🎮', name: '몽마르트 카페 거리 3D 체험', tag: '3d', tagLabel: '3D 체험', desc: '1인칭 3D로 노을 진 파리 거리를 걸으며 크루아상·에펠탑 포토존 플레이!', cost: 18000, stam: -14, sat: 36 },
+          { id: 'par_louvre', icon: '🖼️', name: '루브르 박물관 관람', tag: 'sight', tagLabel: '관광', desc: '모나리자와 세계 최고 예술 작품 감상', cost: 34000, stam: -26, sat: 25 },
+          { id: 'par_bistro', icon: '🍷', name: '로컬 비스트로 코스 요리', tag: 'food', tagLabel: '미식', desc: '스테이크 프리트와 프랑스 와인 페어링', cost: 115000, stam: 10, sat: 26 },
+          { id: 'par_cafe', icon: '☕', name: '노천 카페 에스프레소', tag: 'rest', tagLabel: '휴식', desc: '파리지앵처럼 테라스에서 여유롭게 휴식', cost: 22000, stam: 28, sat: 14 },
+          { id: 'par_seine', icon: '🚶', name: '센강변 무료 산책', tag: 'rest', tagLabel: '휴식', desc: '헌책방 부키니스트 구경하며 강바람 맞기', cost: 0, stam: 12, sat: 8 }
+        ]
+      }
+    };
+
+    const BUDGET_TIERS = [
+      { id: 'budget', name: '배낭 실속', amount: 1500000 },
+      { id: 'standard', name: '표준 여행', amount: 2800000 },
+      { id: 'luxury', name: '여유 럭셔리', amount: 4500000 }
+    ];
+    const TIME_SLOTS = ['오전', '오후', '저녁'];
+
+    function getFlightCost(fromId, toId) {
+      if (fromId === toId) return 0;
+      const asia = ['jeju', 'tokyo', 'bangkok'];
+      if (asia.includes(fromId) && asia.includes(toId)) return 230000;
+      return 780000;
+    }
+
+    const RANDOM_EVENTS = [
+      {
+        title: '갑작스러운 소나기 🌧️',
+        desc: '이동 중에 갑자기 굵은 비가 쏟아지기 시작했습니다. 어떻게 대처할까요?',
+        choices: [
+          { label: '택시를 타고 편하게 이동한다', sub: '경비 -₩22,000 / 체력 유지 / 만족도 +3', cost: 22000, stam: 0, sat: 3 },
+          { label: '편의점 우산을 사서 걸어간다', sub: '경비 -₩8,000 / 체력 -8', cost: 8000, stam: -8, sat: 0 },
+          { label: '근처 아케이드에서 비를 피하며 쉰다', sub: '무료 / 체력 +6 / 만족도 -2', cost: 0, stam: 6, sat: -2 }
+        ]
+      },
+      {
+        title: '현지인 추천 숨은 맛집 발견 🍽️',
+        desc: '길을 물어본 현지인이 관광객은 잘 모르는 로컬 디저트 가게를 알려주었습니다!',
+        choices: [
+          { label: '바로 들러서 시그니처 메뉴 맛보기', sub: '경비 -₩15,000 / 체력 +8 / 만족도 +12', cost: 15000, stam: 8, sat: 12 },
+          { label: '지도를 저장해두고 아쉽지만 패스한다', sub: '무료 / 만족도 +2', cost: 0, stam: 0, sat: 2 }
+        ]
+      }
+    ];
+
+    // =========================================================
+    // 3. GAME STATE & CORE LOGIC
+    // =========================================================
+    const state = {
+      screen: 'booking',
+      selectedCity: 'jeju',
+      selectedDays: 3,
+      selectedTier: 'standard',
+      totalDays: 3,
+      day: 1,
+      slotIdx: 0,
+      currentCity: 'jeju',
+      initialBudget: 2800000,
+      budget: 2800000,
+      totalSpent: 0,
+      stamina: 100,
+      satisfaction: 25,
+      tab: 'actions',
+      visitedCities: [],
+      doneActions: {},
+      logs: [],
+      exhaustedCount: 0,
+      earlyReturn: false,
+      modal: null,
+      launched3DFromBooking: false
+    };
+
+    const fmtWon = (n) => '₩' + Math.round(n).toLocaleString('ko-KR');
+
+    function showToast(msg) {
+      const root = document.getElementById('toast-root');
+      root.innerHTML = `<div class="toast">${msg}</div>`;
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => { root.innerHTML = ''; }, 2600);
+    }
+
+    function addLog(text) {
+      const city = CITIES[state.currentCity];
+      state.logs.unshift({ day: state.day, slot: TIME_SLOTS[state.slotIdx] || '밤', city: `${city.flag} ${city.name}`, text });
+    }
+
+    function getSelectedTierObj() { return BUDGET_TIERS.find(t => t.id === state.selectedTier); }
+
+    function startTrip() {
+      const city = CITIES[state.selectedCity];
+      const tier = getSelectedTierObj();
+      const ticketCost = city.flightFromICN;
+      if (tier.amount < ticketCost) { showToast('선택한 예산으로 항공권을 구매할 수 없습니다!'); return; }
+
+      state.screen = 'play';
+      state.totalDays = state.selectedDays;
+      state.day = 1;
+      state.slotIdx = 0;
+      state.currentCity = city.id;
+      state.initialBudget = tier.amount;
+      state.budget = tier.amount - ticketCost;
+      state.totalSpent = ticketCost;
+      state.stamina = 92;
+      state.satisfaction = 25;
+      state.tab = 'actions';
+      state.visitedCities = [city.id];
+      state.doneActions = {};
+      state.logs = [];
+      state.exhaustedCount = 0;
+      state.earlyReturn = false;
+      state.modal = null;
+
+      addLog(`서울 → ${city.name}(${city.code}) ${state.totalDays}일 왕복 티켓 발권 (${fmtWon(ticketCost)})`);
+      showToast(`✈️ ${city.flag} ${city.name}에 도착했습니다! 3D 체험 코스를 즐겨보세요.`);
+      render();
+    }
+
+    function performAction(actionId) {
+      const city = CITIES[state.currentCity];
+      const action = city.actions.find(a => a.id === actionId);
+      if (!action) return;
+
+      if (action.is3D) {
+        if (state.budget < action.cost) {
+          showToast(`💸 3D 체험 간식 경비(${fmtWon(action.cost)})가 부족합니다!`);
+          return;
+        }
+        state.launched3DFromBooking = false;
+        openWorld3D(action.course3D);
+        return;
+      }
+
+      if (state.budget < action.cost) { showToast('💸 여행 경비가 부족합니다!'); return; }
+
+      const prevCount = state.doneActions[actionId] || 0;
+      const satGain = prevCount === 0 ? action.sat : Math.max(3, Math.round(action.sat * 0.45));
+      state.budget -= action.cost;
+      state.totalSpent += action.cost;
+      state.stamina = Math.max(0, Math.min(100, state.stamina + action.stam));
+      state.satisfaction = Math.max(0, state.satisfaction + satGain);
+      state.doneActions[actionId] = prevCount + 1;
+
+      addLog(`${action.icon} ${action.name}${prevCount > 0 ? ' (재방문)' : ''} — 비용 ${fmtWon(action.cost)}, 만족도 +${satGain}`);
+
+      if (state.stamina <= 0) { state.exhaustedCount += 1; state.modal = { type: 'exhausted' }; render(); return; }
+      const isFinalSlot = state.day === state.totalDays && state.slotIdx === 2;
+      if (!isFinalSlot && Math.random() < 0.2) {
+        state.modal = { type: 'event', data: RANDOM_EVENTS[Math.floor(Math.random() * RANDOM_EVENTS.length)] };
+        render(); return;
+      }
+      showToast(`${action.icon} ${action.name} 완료! 만족도 +${satGain}`);
+      advanceTime();
+    }
+
+    function resolveEvent(choiceIdx) {
+      const evt = state.modal.data;
+      const ch = evt.choices[choiceIdx];
+      if (!ch || (ch.cost > 0 && state.budget < ch.cost)) { showToast('경비가 부족합니다.'); return; }
+      state.budget -= ch.cost;
+      if (ch.cost > 0) state.totalSpent += ch.cost;
+      state.stamina = Math.max(0, Math.min(100, state.stamina + ch.stam));
+      state.satisfaction = Math.max(0, state.satisfaction + ch.sat);
+      addLog(`🎲 [이벤트] ${evt.title} → ${ch.label}`);
+      state.modal = null;
+      if (state.stamina <= 0) { state.exhaustedCount += 1; state.modal = { type: 'exhausted' }; render(); return; }
+      advanceTime();
+    }
+
+    function resolveExhausted() {
+      const fee = Math.min(state.budget, 45000);
+      state.budget -= fee; state.totalSpent += fee;
+      state.stamina = 40; state.satisfaction = Math.max(0, state.satisfaction - 12);
+      addLog(`🚑 체력 고갈로 강제 휴식 (${fmtWon(fee)})`);
+      state.modal = null;
+      advanceTime();
+    }
+
+    function flyToCity(targetCityId) {
+      if (targetCityId === state.currentCity) return;
+      const target = CITIES[targetCityId];
+      const cost = getFlightCost(state.currentCity, targetCityId);
+      if (state.budget < cost) { showToast('💸 항공권 경비가 부족합니다.'); return; }
+      state.budget -= cost; state.totalSpent += cost;
+      state.stamina = Math.max(5, state.stamina - 22);
+      state.satisfaction += 10;
+      state.currentCity = targetCityId;
+      if (!state.visitedCities.includes(targetCityId)) { state.visitedCities.push(targetCityId); state.satisfaction += 12; }
+      state.tab = 'actions';
+      addLog(`✈️ ${target.flag} ${target.name}(${target.code})로 도시 이동 (${fmtWon(cost)})`);
+      showToast(`✈️ ${target.flag} ${target.name}에 도착했습니다!`);
+      advanceTime();
+    }
+
+    function advanceTime() {
+      if (state.slotIdx < 2) { state.slotIdx += 1; render(); }
+      else if (state.day >= state.totalDays) { finishTrip(false); }
+      else { state.modal = { type: 'lodging' }; render(); }
+    }
+
+    function chooseLodging(idx) {
+      const city = CITIES[state.currentCity];
+      if (idx === -1) {
+        state.stamina = Math.min(100, state.stamina + 18);
+        state.satisfaction = Math.max(0, state.satisfaction - 10);
+        addLog(`🌙 경비 부족으로 라운지에서 밤을 지새움`);
+      } else {
+        const lodge = city.lodging[idx];
+        if (state.budget < lodge.cost) { showToast('경비가 부족합니다.'); return; }
+        state.budget -= lodge.cost; state.totalSpent += lodge.cost;
+        state.stamina = Math.min(100, state.stamina + lodge.stam);
+        state.satisfaction += lodge.sat;
+        addLog(`🏨 ${lodge.name} 숙박 (${fmtWon(lodge.cost)}, 체력 +${lodge.stam})`);
+      }
+      state.modal = null; state.day += 1; state.slotIdx = 0;
+      showToast(`☀️ ${state.day}일차 아침이 밝았습니다!`);
+      render();
+    }
+
+    function finishTrip(isEarly) {
+      state.earlyReturn = isEarly; state.modal = null; state.screen = 'report';
+      addLog(isEarly ? `🏠 ${state.day}일차에 조기 귀국했습니다.` : `🏠 ${state.totalDays}일간의 여정을 마치고 귀국했습니다.`);
+      render();
+    }
+
+    function calculateReport() {
+      const daysCompleted = state.earlyReturn ? Math.max(1, state.day) : state.totalDays;
+      const avgSatPerDay = state.satisfaction / daysCompleted;
+      const uniqueActions = Object.keys(state.doneActions).length;
+      const score = Math.round(avgSatPerDay * 2.2 + state.visitedCities.length * 14 + uniqueActions * 3 - state.exhaustedCount * 18 - (state.earlyReturn ? 20 : 0));
+      let grade = 'C', title = '무난한 초보 여행자';
+      if (score >= 125) { grade = 'S'; title = '완벽한 프로 월드 트래블러'; }
+      else if (score >= 95) { grade = 'A'; title = '여유와 효율의 베테랑 여행가'; }
+      else if (score >= 68) { grade = 'B'; title = '알찬 추억을 쌓은 자유 여행자'; }
+      else if (score >= 42) { grade = 'C'; title = '조금 분주했던 배낭 여행자'; }
+      else { grade = 'D'; title = '고생이 많았던 좌충우돌 여행자'; }
+      return { score, grade, title, uniqueActions, daysCompleted };
+    }
+
+    // =========================================================
+    // 4. UI RENDERING
+    // =========================================================
+    function render() {
+      const app = document.getElementById('app');
+      if (state.screen === 'booking') app.innerHTML = renderBookingScreen();
+      else if (state.screen === 'play') app.innerHTML = renderPlayScreen();
+      else app.innerHTML = renderReportScreen();
+      renderModal();
+    }
+
+    function renderBookingScreen() {
+      const city = CITIES[state.selectedCity];
+      const tier = getSelectedTierObj();
+      const ticketCost = city.flightFromICN;
+      const remaining = tier.amount - ticketCost;
+      const dailyBudget = Math.floor(remaining / state.selectedDays);
+
+      return `
+        <div class="hero-banner">
+          <div class="brand-tag">TRAVELLER v3 · ALL 4 CITIES 3D</div>
+          <div class="hero-title">전 세계 4개 도시를<br/>3D로 직접 걸어보세요!</div>
+          <div class="hero-desc">제주·도쿄·방콕·파리 모든 여행지에 1인칭 3D 체험 코스가 추가되었습니다.</div>
+        </div>
+
+        <div class="main-content no-nav" style="padding-top: 0;">
+          <!-- 4-City 3D Quick Launch Hub -->
+          <div class="hub-3d-card">
+            <span class="badge-3d">🎮 3D 관광지 바로 체험하기</span>
+            <div style="font-size:15px; font-weight:800; color:#0f172a;">원하는 도시의 3D 거리를 바로 걸어보세요!</div>
+            <div class="hub-3d-grid">
+              ${Object.values(COURSES_3D).map(c => `
+                <button class="hub-3d-btn" onclick="quickLaunch3D('${c.cityId}')">
+                  <div class="hub-3d-btn-top">${CITIES[c.cityId].flag} ${c.shortName}</div>
+                  <div class="hub-3d-btn-sub">${c.shortSub}</div>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="section-title"><span>1. 첫 여행지 선택</span><span>전 도시 3D 지원</span></div>
+            <div class="city-list">
+              ${Object.values(CITIES).map(c => `
+                <button class="city-option ${state.selectedCity === c.id ? 'selected' : ''}" onclick="selectCity('${c.id}')">
+                  <div class="city-opt-left">
+                    <div class="city-opt-flag">${c.flag}</div>
+                    <div>
+                      <div class="city-opt-name">
+                        ${c.name} <span style="font-size:11px; font-weight:600; color:#64748b;">${c.code}</span>
+                        <span class="badge-inline-3d">3D</span>
+                      </div>
+                      <div class="city-opt-tags">${c.vibe}</div>
+                    </div>
+                  </div>
+                  <div class="city-opt-right">
+                    <div class="city-opt-price mono">${fmtWon(c.flightFromICN)}</div>
+                    <div class="cost-level">${c.costLabel}</div>
+                  </div>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="section-title"><span>2. 여행 기간 선택</span><span>티켓 발권 시 확정</span></div>
+            <div class="preset-row">
+              ${[3, 5, 7, 10].map(d => `<button class="preset-btn ${state.selectedDays === d ? 'active' : ''}" onclick="selectDays(${d})">${d}일</button>`).join('')}
+            </div>
+            <div class="slider-wrap">
+              <input type="range" min="2" max="14" value="${state.selectedDays}" oninput="selectDays(Number(this.value))" />
+              <div class="days-badge mono">${state.selectedDays}일</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="section-title"><span>3. 총 여행 예산</span><span>항공권 포함</span></div>
+            <div class="tier-grid">
+              ${BUDGET_TIERS.map(t => `
+                <button class="tier-btn ${state.selectedTier === t.id ? 'active' : ''}" onclick="selectTier('${t.id}')">
+                  <div class="tier-name">${t.name}</div>
+                  <div class="tier-amount mono">${fmtWon(t.amount)}</div>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="boarding-pass">
+            <div class="bp-top">
+              <div class="bp-route">
+                <div><div class="bp-code">ICN</div><div class="bp-city-name">서울 (인천/김포)</div></div>
+                <div class="bp-plane"><span class="bp-line"></span><span>✈</span><span class="bp-line"></span></div>
+                <div style="text-align:right;"><div class="bp-code">${city.code}</div><div class="bp-city-name">${city.name} (${city.country})</div></div>
+              </div>
+              <div class="bp-meta"><span>일정: ${state.selectedDays - 1}박 ${state.selectedDays}일</span><span>좌석: ECONOMY</span><span>출발: DAY 1</span></div>
+            </div>
+            <div class="bp-divider"><div class="bp-dashes"></div></div>
+            <div class="bp-body">
+              <div class="cost-row"><span>초기 총 예산</span><span class="mono">${fmtWon(tier.amount)}</span></div>
+              <div class="cost-row"><span>왕복 항공권 (${city.code})</span><span class="mono" style="color:#dc2626;">-${fmtWon(ticketCost)}</span></div>
+              <div class="cost-row total">
+                <span>현지 가용 경비 (1일 약 ${fmtWon(Math.max(0, dailyBudget))})</span>
+                <span class="mono" style="color:${remaining >= 0 ? '#1d4ed8' : '#dc2626'};">${fmtWon(remaining)}</span>
+              </div>
+            </div>
+          </div>
+
+          <button class="btn-primary" onclick="startTrip()" ${remaining < 100000 ? 'disabled' : ''}>
+            ${remaining < 100000 ? '현지 경비가 부족합니다' : `✈️ ${city.name} ${state.selectedDays}일 티켓 발권하기`}
+          </button>
+        </div>
+      `;
+    }
+
+    function renderPlayScreen() {
+      const city = CITIES[state.currentCity];
+      const stamColor = state.stamina > 50 ? '#10b981' : state.stamina > 25 ? '#f59e0b' : '#ef4444';
+      const budgetRatio = Math.max(0, Math.min(100, (state.budget / state.initialBudget) * 100));
+      const satRatio = Math.max(0, Math.min(100, (state.satisfaction / (state.totalDays * 38)) * 100));
+
+      return `
+        <header class="app-header">
+          <div class="header-top">
+            <div class="city-badge">
+              <div class="city-flag">${city.flag}</div>
+              <div>
+                <div class="city-title">${city.name} <span style="font-size:12px; font-weight:500; color:#94a3b8;">${city.country}</span></div>
+                <div class="city-sub">${city.vibe}</div>
+              </div>
+            </div>
+            <div class="day-pill mono"><span class="slot-dot"></span>DAY ${state.day}/${state.totalDays} · ${TIME_SLOTS[state.slotIdx]}</div>
+          </div>
+          <div class="stats-grid">
+            <div class="stat-box">
+              <div class="stat-label"><span>💰 남은 경비</span></div>
+              <div class="stat-value mono">${fmtWon(state.budget)}</div>
+              <div class="stat-bar-bg"><div class="stat-bar-fill" style="width:${budgetRatio}%; background:#38bdf8;"></div></div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label"><span>⚡ 체력</span><span class="mono">${state.stamina}/100</span></div>
+              <div class="stat-value mono">${state.stamina}%</div>
+              <div class="stat-bar-bg"><div class="stat-bar-fill" style="width:${state.stamina}%; background:${stamColor};"></div></div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label"><span>✨ 만족도</span></div>
+              <div class="stat-value mono">${state.satisfaction}</div>
+              <div class="stat-bar-bg"><div class="stat-bar-fill" style="width:${satRatio}%; background:#fbbf24;"></div></div>
+            </div>
+          </div>
+        </header>
+
+        <main class="main-content">
+          ${state.tab === 'actions' ? renderActionsTab(city) : ''}
+          ${state.tab === 'flights' ? renderFlightsTab() : ''}
+          ${state.tab === 'log' ? renderLogTab() : ''}
+        </main>
+
+        <nav class="bottom-nav">
+          <button class="nav-btn ${state.tab === 'actions' ? 'active' : ''}" onclick="switchTab('actions')"><span class="nav-icon">🗺️</span><span>여행 행동</span></button>
+          <button class="nav-btn ${state.tab === 'flights' ? 'active' : ''}" onclick="switchTab('flights')"><span class="nav-icon">✈️</span><span>도시 이동</span></button>
+          <button class="nav-btn ${state.tab === 'log' ? 'active' : ''}" onclick="switchTab('log')"><span class="nav-icon">🛂</span><span>여권 · 기록</span></button>
+        </nav>
+      `;
+    }
+
+    function renderActionsTab(city) {
+      return `
+        <div class="time-banner">
+          <div style="font-size:13px; font-weight:700;">오늘의 일정</div>
+          <div class="time-slots">
+            ${TIME_SLOTS.map((s, i) => `<span class="slot-chip ${i === state.slotIdx ? 'active' : i < state.slotIdx ? 'done' : ''}">${s}</span>`).join('')}
+          </div>
+        </div>
+        <div class="section-title"><span>${city.name}에서 할 수 있는 행동</span><span>1회 = 1시간대</span></div>
+        ${city.actions.map(a => {
+          const count = state.doneActions[a.id] || 0;
+          const canAfford = state.budget >= a.cost;
+          const estSat = count === 0 ? a.sat : Math.max(3, Math.round(a.sat * 0.45));
+          return `
+            <button class="action-card ${a.is3D ? 'featured-3d' : ''}" onclick="performAction('${a.id}')" ${!canAfford ? 'disabled' : ''}>
+              <div class="action-top">
+                <div class="action-title-wrap">
+                  <div class="action-icon" style="${a.is3D ? 'background:#ffedd5;' : ''}">${a.icon}</div>
+                  <div><div class="action-name">${a.name}</div></div>
+                </div>
+                <div>
+                  <span class="tag-pill tag-${a.tag}">${a.tagLabel}</span>
+                  ${count > 0 ? `<span class="tag-pill tag-done">${count}회</span>` : ''}
+                </div>
+              </div>
+              <div class="action-desc">${a.desc}</div>
+              <div class="action-effects mono">
+                <span class="eff-pill ${a.cost === 0 ? 'eff-free' : 'eff-cost'}">${a.cost === 0 ? '무료' : '-' + fmtWon(a.cost)}</span>
+                <span class="eff-pill ${a.stam >= 0 ? 'eff-stam-up' : 'eff-stam-down'}">체력 ${a.stam >= 0 ? '+' + a.stam : a.stam}</span>
+                <span class="eff-pill eff-sat">만족도 +${estSat}</span>
+              </div>
+            </button>
+          `;
+        }).join('')}
+      `;
+    }
+
+    function renderFlightsTab() {
+      const others = Object.values(CITIES).filter(c => c.id !== state.currentCity);
+      return `
+        <div class="card">
+          <div class="section-title"><span>다른 도시로 항공 이동</span><span>1시간대 · 체력 -22</span></div>
+          <div class="city-list">
+            ${others.map(c => {
+              const cost = getFlightCost(state.currentCity, c.id);
+              return `
+                <button class="city-option" onclick="flyToCity('${c.id}')" ${state.budget < cost ? 'disabled style="opacity:0.5;"' : ''}>
+                  <div class="city-opt-left">
+                    <div class="city-opt-flag">${c.flag}</div>
+                    <div>
+                      <div class="city-opt-name">${c.name} (${c.code}) <span class="badge-inline-3d">3D</span></div>
+                      <div class="city-opt-tags">${c.vibe}</div>
+                    </div>
+                  </div>
+                  <div class="city-opt-right"><div class="city-opt-price mono">${fmtWon(cost)}</div></div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+        <div class="card">
+          <button class="btn-secondary" style="color:#dc2626; border-color:#fecaca;" onclick="confirmEarlyReturn()">🏠 지금 조기 귀국하기</button>
+        </div>
+      `;
+    }
+
+    function renderLogTab() {
+      return `
+        <div class="card">
+          <div class="section-title"><span>🛂 여권 스탬프</span><span>${state.visitedCities.length} / 4</span></div>
+          <div class="stamps-grid">${state.visitedCities.map(id => `<div class="stamp">${CITIES[id].flag} ${CITIES[id].code} · ${CITIES[id].name}</div>`).join('')}</div>
+        </div>
+        <div class="card">
+          <div class="section-title"><span>📖 여행 타임라인</span><span>총 ${state.logs.length}건</span></div>
+          ${state.logs.map(l => `<div class="log-item"><div class="log-meta">DAY ${l.day} · ${l.slot} · ${l.city}</div><div>${l.text}</div></div>`).join('')}
+        </div>
+      `;
+    }
+
+    function renderReportScreen() {
+      const rep = calculateReport();
+      return `
+        <div class="hero-banner" style="text-align:center; padding-bottom:28px;">
+          <div class="brand-tag">TRAVEL REPORT</div>
+          <div class="grade-circle grade-${rep.grade}">${rep.grade}</div>
+          <div class="hero-title" style="font-size:21px;">${rep.title}</div>
+          <div class="hero-desc">${rep.daysCompleted}일간의 여행을 마쳤습니다! (종합 점수 ${rep.score}점)</div>
+        </div>
+        <div class="main-content no-nav" style="padding-top:0;">
+          <div class="card">
+            <div class="report-grid mono">
+              <div class="report-stat"><div class="report-stat-label">최종 만족도</div><div class="report-stat-val" style="color:#2563eb;">✨ ${state.satisfaction}</div></div>
+              <div class="report-stat"><div class="report-stat-label">남은 경비</div><div class="report-stat-val" style="color:#059669;">${fmtWon(state.budget)}</div></div>
+              <div class="report-stat"><div class="report-stat-label">총 지출액</div><div class="report-stat-val">${fmtWon(state.totalSpent)}</div></div>
+              <div class="report-stat"><div class="report-stat-label">경험한 활동</div><div class="report-stat-val">${rep.uniqueActions}가지</div></div>
+            </div>
+            <div class="stamps-grid" style="margin-top:10px;">${state.visitedCities.map(id => `<div class="stamp">${CITIES[id].flag} ${CITIES[id].code} · ${CITIES[id].name}</div>`).join('')}</div>
+          </div>
+          <button class="btn-primary" onclick="resetToBooking()">✈️ 새로운 여행 티켓 예매하기</button>
+        </div>
+      `;
+    }
+
+    function renderModal() {
+      const root = document.getElementById('modal-root');
+      if (!state.modal) { root.innerHTML = ''; return; }
+      if (state.modal.type === 'lodging') {
+        const city = CITIES[state.currentCity];
+        const minCost = Math.min(...city.lodging.map(l => l.cost));
+        root.innerHTML = `
+          <div class="modal-backdrop"><div class="modal-card">
+            <span class="modal-badge" style="background:#e0e7ff; color:#3730a3;">🌙 DAY ${state.day} 숙소 체크인</span>
+            <div class="modal-title">${city.flag} ${city.name}에서의 하룻밤</div>
+            <div class="modal-desc">남은 경비: <strong class="mono">${fmtWon(state.budget)}</strong></div>
+            ${city.lodging.map((l, idx) => `
+              <button class="choice-btn" onclick="chooseLodging(${idx})" ${state.budget < l.cost ? 'disabled' : ''}>
+                <div class="choice-title">${l.name} <span class="mono" style="float:right; color:#1d4ed8;">${fmtWon(l.cost)}</span></div>
+                <div class="choice-sub">${l.desc} · 체력 +${l.stam} · 만족도 +${l.sat}</div>
+              </button>
+            `).join('')}
+            ${state.budget < minCost ? `<button class="choice-btn" style="border-color:#fca5a5;" onclick="chooseLodging(-1)"><div class="choice-title" style="color:#b91c1c;">24시간 라운지에서 버티기 (무료)</div></button>` : ''}
+          </div></div>
+        `;
+      } else if (state.modal.type === 'event') {
+        const evt = state.modal.data;
+        root.innerHTML = `
+          <div class="modal-backdrop"><div class="modal-card">
+            <span class="modal-badge" style="background:#fef3c7; color:#b45309;">🎲 돌발 여행 이벤트</span>
+            <div class="modal-title">${evt.title}</div>
+            <div class="modal-desc">${evt.desc}</div>
+            ${evt.choices.map((ch, idx) => `
+              <button class="choice-btn" onclick="resolveEvent(${idx})" ${(ch.cost > 0 && state.budget < ch.cost) ? 'disabled' : ''}>
+                <div class="choice-title">${ch.label}</div><div class="choice-sub">${ch.sub}</div>
+              </button>
+            `).join('')}
+          </div></div>
+        `;
+      } else if (state.modal.type === 'exhausted') {
+        root.innerHTML = `
+          <div class="modal-backdrop"><div class="modal-card">
+            <span class="modal-badge" style="background:#fee2e2; color:#b91c1c;">🚑 체력 고갈</span>
+            <div class="modal-title">무리한 일정으로 탈진했습니다!</div>
+            <button class="btn-primary" onclick="resolveExhausted()">휴식 후 일정 재개하기</button>
+          </div></div>
+        `;
+      }
+    }
+
+    // =========================================================
+    // 5. UNIVERSAL 3D WORLD ENGINE (JEJU / TOKYO / BANGKOK / PARIS)
+    // =========================================================
+    const world3D = {
+      active: false,
+      controlsBound: false,
+      course: null,
+      scene: null,
+      camera: null,
+      renderer: null,
+      animId: null,
+      clock: null,
+
+      pos: { x: 0, z: 11.2 },
+      yaw: 0,
+      pitch: -0.03,
+      keys: {},
+      joy: { x: 0, y: 0 },
+      drag: { active: false, lastX: 0, lastY: 0 },
+
+      heldItem: null, // null | 'full' | 'empty'
+      missions: { order: false, eat: false, trash: false, photo: false },
+      mannerMistakes: 0,
+      activeZone: null,
+      bumpCooldown: 0,
+      walkers: [],
+      vendorNPC: null,
+      interactables: []
+    };
+
+    function createSignTexture(title, subtitle, bg = '#fff7ed', accent = '#ea580c') {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, 512, 256);
+      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 18; ctx.strokeRect(9, 9, 494, 238);
+      ctx.fillStyle = accent; ctx.fillRect(18, 18, 476, 72);
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 36px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(title, 256, 66);
+      ctx.fillStyle = '#0f172a'; ctx.font = 'bold 28px sans-serif';
+      subtitle.split('\n').forEach((line, idx) => ctx.fillText(line, 256, 145 + idx * 44));
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    function addToonMesh(parent, geo, color, x = 0, y = 0, z = 0, addOutline = true) {
+      const mesh = new THREE.Mesh(geo, new THREE.MeshToonMaterial({ color }));
+      mesh.position.set(x, y, z);
+      parent.add(mesh);
+      if (addOutline) {
+        const line = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 22), new THREE.LineBasicMaterial({ color: 0x0f172a }));
+        mesh.add(line);
+      }
+      return mesh;
+    }
+
+    function createCartoonNPC(bodyColor, hairColor, hatColor = null) {
+      const g = new THREE.Group();
+      addToonMesh(g, new THREE.CylinderGeometry(0.32, 0.38, 1.05, 10), bodyColor, 0, 0.72, 0);
+      const leftArm = addToonMesh(g, new THREE.BoxGeometry(0.16, 0.56, 0.16), bodyColor, -0.42, 0.85, 0);
+      const rightArm = addToonMesh(g, new THREE.BoxGeometry(0.16, 0.56, 0.16), bodyColor, 0.42, 0.85, 0);
+      addToonMesh(g, new THREE.BoxGeometry(0.16, 0.3, 0.18), 0x1e293b, -0.14, 0.15, 0);
+      addToonMesh(g, new THREE.BoxGeometry(0.16, 0.3, 0.18), 0x1e293b, 0.14, 0.15, 0);
+      const head = addToonMesh(g, new THREE.SphereGeometry(0.32, 14, 12), 0xfde2c4, 0, 1.52, 0, false);
+      head.add(new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 12), new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.BackSide })));
+
+      if (hatColor) {
+        addToonMesh(g, new THREE.CylinderGeometry(0.33, 0.35, 0.18, 12), hatColor, 0, 1.78, 0);
+      } else {
+        addToonMesh(g, new THREE.SphereGeometry(0.33, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), hairColor, 0, 1.56, -0.02, false);
+      }
+      [-0.11, 0.11].forEach(ex => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 10), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        eye.position.set(ex, 1.54, 0.27); g.add(eye);
+        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.038, 8, 8), new THREE.MeshBasicMaterial({ color: 0x0f172a }));
+        pupil.position.set(ex, 1.54, 0.33); g.add(pupil);
+      });
+      const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 0.04), new THREE.MeshBasicMaterial({ color: 0x991b1b }));
+      mouth.position.set(0, 1.39, 0.29); g.add(mouth);
+      g.userData = { leftArm, rightArm, head };
+      return g;
+    }
+
+    // City-Specific Trees
+    function createCityTree(type) {
+      const g = new THREE.Group();
+      if (type === 'tangerine') {
+        addToonMesh(g, new THREE.CylinderGeometry(0.12, 0.18, 1.4, 7), 0x78350f, 0, 0.7, 0);
+        addToonMesh(g, new THREE.DodecahedronGeometry(0.85, 0), 0x16a34a, 0, 1.85, 0);
+        [[0.55,1.9,0.4],[-0.5,2.0,0.45],[0.1,2.35,0.5]].forEach(([x,y,z]) => addToonMesh(g, new THREE.SphereGeometry(0.13,8,8), 0xf97316, x, y, z, false));
+      } else if (type === 'sakura') {
+        addToonMesh(g, new THREE.CylinderGeometry(0.14, 0.2, 1.7, 7), 0x57534e, 0, 0.85, 0);
+        addToonMesh(g, new THREE.DodecahedronGeometry(1.05, 0), 0xf9a8d4, 0, 2.2, 0);
+        addToonMesh(g, new THREE.DodecahedronGeometry(0.7, 0), 0xfbcfe8, 0.5, 2.5, 0.3);
+      } else if (type === 'palm') {
+        addToonMesh(g, new THREE.CylinderGeometry(0.12, 0.2, 2.8, 7), 0x92400e, 0, 1.4, 0);
+        for (let i = 0; i < 5; i++) {
+          const leaf = addToonMesh(g, new THREE.BoxGeometry(0.32, 0.08, 1.5), 0x16a34a, 0, 2.8, 0);
+          leaf.rotation.y = (i * Math.PI * 2) / 5;
+          leaf.rotation.x = 0.35;
+        }
+      } else { // cypress / parisian lamp+tree
+        addToonMesh(g, new THREE.CylinderGeometry(0.12, 0.18, 1.2, 7), 0x78350f, 0, 0.6, 0);
+        addToonMesh(g, new THREE.ConeGeometry(0.75, 2.4, 8), 0x15803d, 0, 2.2, 0);
+      }
+      return g;
+    }
+
+    // City-Specific Landmarks
+    function createCityLandmark(type) {
+      const g = new THREE.Group();
+      if (type === 'hareubang') {
+        addToonMesh(g, new THREE.BoxGeometry(1.1, 0.28, 1.1), 0x475569, 0, 0.14, 0);
+        addToonMesh(g, new THREE.CylinderGeometry(0.42, 0.52, 1.4, 8), 0x64748b, 0, 0.95, 0);
+        addToonMesh(g, new THREE.CylinderGeometry(0.36, 0.4, 0.72, 8), 0x64748b, 0, 1.98, 0);
+        addToonMesh(g, new THREE.CylinderGeometry(0.55, 0.58, 0.14, 10), 0x475569, 0, 2.34, 0);
+        addToonMesh(g, new THREE.SphereGeometry(0.42, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), 0x475569, 0, 2.4, 0);
+        [-0.14, 0.14].forEach(ex => addToonMesh(g, new THREE.SphereGeometry(0.08, 8, 8), 0x0f172a, ex, 2.05, 0.36, false));
+      } else if (type === 'kaminarimon') {
+        // Giant Red Lantern + Gate
+        addToonMesh(g, new THREE.BoxGeometry(0.35, 3.6, 0.35), 0xdc2626, -1.6, 1.8, 0);
+        addToonMesh(g, new THREE.BoxGeometry(0.35, 3.6, 0.35), 0xdc2626, 1.6, 1.8, 0);
+        addToonMesh(g, new THREE.BoxGeometry(4.2, 0.45, 0.8), 0x1e293b, 0, 3.65, 0);
+        addToonMesh(g, new THREE.CylinderGeometry(0.85, 0.85, 1.75, 14), 0xdc2626, 0, 2.15, 0);
+        addToonMesh(g, new THREE.CylinderGeometry(0.55, 0.55, 0.2, 12), 0x0f172a, 0, 3.05, 0);
+        addToonMesh(g, new THREE.CylinderGeometry(0.55, 0.55, 0.2, 12), 0x0f172a, 0, 1.25, 0);
+      } else if (type === 'tuktuk') {
+        // Golden Bangkok Tuk-Tuk!
+        addToonMesh(g, new THREE.BoxGeometry(1.7, 0.65, 2.1), 0xfacc15, 0, 0.65, 0);
+        addToonMesh(g, new THREE.BoxGeometry(1.6, 0.15, 2.0), 0x2563eb, 0, 1.95, 0);
+        [[-0.72, -0.85], [0.72, -0.85], [-0.72, 0.85], [0.72, 0.85]].forEach(([px, pz]) => {
+          addToonMesh(g, new THREE.CylinderGeometry(0.05, 0.05, 1.0, 6), 0xe2e8f0, px, 1.45, pz, false);
+        });
+        // Wheels & Headlight
+        addToonMesh(g, new THREE.CylinderGeometry(0.3, 0.3, 0.2, 10), 0x0f172a, -0.85, 0.3, -0.5).rotation.z = Math.PI / 2;
+        addToonMesh(g, new THREE.CylinderGeometry(0.3, 0.3, 0.2, 10), 0x0f172a, 0.85, 0.3, -0.5).rotation.z = Math.PI / 2;
+        addToonMesh(g, new THREE.SphereGeometry(0.18, 10, 10), 0xfef08a, 0, 0.72, 1.08, false);
+      } else if (type === 'eiffel') {
+        // Iconic Eiffel Tower!
+        const col = 0xb45309;
+        addToonMesh(g, new THREE.BoxGeometry(2.6, 0.25, 2.6), 0x78350f, 0, 0.12, 0);
+        // 4 base legs
+        [[-0.8,-0.8],[0.8,-0.8],[-0.8,0.8],[0.8,0.8]].forEach(([lx,lz]) => {
+          addToonMesh(g, new THREE.BoxGeometry(0.35, 1.6, 0.35), col, lx, 0.9, lz);
+        });
+        addToonMesh(g, new THREE.BoxGeometry(2.1, 0.22, 2.1), 0x92400e, 0, 1.7, 0);
+        addToonMesh(g, new THREE.CylinderGeometry(0.45, 0.85, 2.2, 4), col, 0, 2.9, 0);
+        addToonMesh(g, new THREE.ConeGeometry(0.35, 2.0, 4), 0xd97706, 0, 4.9, 0);
+      }
+      return g;
+    }
+
+    function createMarketStall(cfg) {
+      const g = new THREE.Group();
+      addToonMesh(g, new THREE.BoxGeometry(3.0, 1.05, 1.3), 0xb45309, 0, 0.525, 0);
+      addToonMesh(g, new THREE.BoxGeometry(3.15, 0.12, 1.45), 0xfde68a, 0, 1.08, 0);
+      addToonMesh(g, new THREE.BoxGeometry(3.0, 2.8, 0.2), 0x78350f, 0, 1.4, -1.2);
+      addToonMesh(g, new THREE.BoxGeometry(0.16, 2.7, 0.16), 0x451a03, -1.42, 1.35, 0.55);
+      addToonMesh(g, new THREE.BoxGeometry(0.16, 2.7, 0.16), 0x451a03, 1.42, 1.35, 0.55);
+      const roof = addToonMesh(g, new THREE.BoxGeometry(3.35, 0.22, 2.2), cfg.awning, 0, 2.72, -0.2);
+      roof.rotation.x = 0.18;
+
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 1.15), new THREE.MeshBasicMaterial({ map: createSignTexture(cfg.title, cfg.sub, '#fffbeb', '#ea580c') }));
+      sign.position.set(0, 2.05, -1.08); g.add(sign);
+
+      const warn = new THREE.Mesh(new THREE.PlaneGeometry(0.82, 0.48), new THREE.MeshBasicMaterial({ map: createSignTexture('매너 안내', '걸으면서 먹기 금지!\n자리에 앉아 드세요', '#ffffff', '#dc2626') }));
+      warn.position.set(-0.9, 1.38, 0.5); g.add(warn);
+
+      const npc = createCartoonNPC(cfg.vendor, 0x1e293b, 0x0ea5e9);
+      npc.position.set(0.1, 0, -0.55); g.add(npc);
+      g.userData.npc = npc;
+      return g;
+    }
+
+    function buildWorld3DScene(course) {
+      const wrap = document.getElementById('world3d-canvas-wrap');
+      const w = wrap.clientWidth || 400;
+      const h = wrap.clientHeight || 720;
+
+      if (!world3D.renderer) {
+        world3D.renderer = new THREE.WebGLRenderer({ antialias: true });
+        world3D.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        world3D.camera = new THREE.PerspectiveCamera(64, w / h, 0.1, 80);
+        world3D.camera.rotation.order = 'YXZ';
+        world3D.clock = new THREE.Clock();
+        wrap.innerHTML = '';
+        wrap.appendChild(world3D.renderer.domElement);
+      }
+      world3D.camera.aspect = w / h;
+      world3D.camera.updateProjectionMatrix();
+      world3D.renderer.setSize(w, h);
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(course.skyColor);
+      scene.fog = new THREE.Fog(course.fogColor, 16, 46);
+
+      scene.add(new THREE.AmbientLight(0xffffff, course.ambientIntensity));
+      const sun = new THREE.DirectionalLight(0xfffbeb, 0.85);
+      sun.position.set(8, 16, 10);
+      scene.add(sun);
+
+      // Street Ground
+      const gc = document.createElement('canvas'); gc.width = 256; gc.height = 256;
+      const gctx = gc.getContext('2d');
+      gctx.fillStyle = course.groundBase; gctx.fillRect(0, 0, 256, 256);
+      gctx.strokeStyle = course.groundLine; gctx.lineWidth = 4;
+      for (let y = 0; y < 256; y += 64) {
+        gctx.beginPath(); gctx.moveTo(0, y); gctx.lineTo(256, y); gctx.stroke();
+        const off = (y / 64) % 2 === 0 ? 0 : 64;
+        for (let x = off; x < 256; x += 128) { gctx.beginPath(); gctx.moveTo(x, y); gctx.lineTo(x, y + 64); gctx.stroke(); }
+      }
+      const gTex = new THREE.CanvasTexture(gc);
+      gTex.wrapS = gTex.wrapT = THREE.RepeatWrapping; gTex.repeat.set(6, 18);
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(18, 44), new THREE.MeshToonMaterial({ map: gTex }));
+      ground.rotation.x = -Math.PI / 2; scene.add(ground);
+
+      // Side Walls
+      addToonMesh(scene, new THREE.BoxGeometry(0.7, 1.35, 40), course.wallColor, -5.6, 0.675, 0);
+      addToonMesh(scene, new THREE.BoxGeometry(0.7, 1.35, 40), course.wallColor, 5.6, 0.675, 0);
+
+      // Overhead Lanterns / Lights
+      for (let z = 9; z >= -11; z -= 4) {
+        addToonMesh(scene, new THREE.CylinderGeometry(0.03, 0.03, 10.8, 6), 0x1e293b, 0, 4.1, z, false).rotation.z = Math.PI / 2;
+        [-2.8, 0, 2.8].forEach((lx, i) => {
+          addToonMesh(scene, new THREE.SphereGeometry(0.26, 10, 8), course.lanternColors[i % 3], lx, 3.82, z, false);
+        });
+      }
+
+      // Entrance Arch
+      addToonMesh(scene, new THREE.BoxGeometry(0.35, 4.4, 0.35), course.archColor, -3.6, 2.2, 8.2);
+      addToonMesh(scene, new THREE.BoxGeometry(0.35, 4.4, 0.35), course.archColor, 3.6, 2.2, 8.2);
+      const archTex = createSignTexture(course.archTitle, course.archSub, '#fff7ed', course.archAccent);
+      const archSign = new THREE.Mesh(new THREE.BoxGeometry(7.6, 1.15, 0.32), [
+        new THREE.MeshBasicMaterial({ color: course.archColor }), new THREE.MeshBasicMaterial({ color: course.archColor }),
+        new THREE.MeshBasicMaterial({ color: course.archColor }), new THREE.MeshBasicMaterial({ color: course.archColor }),
+        new THREE.MeshBasicMaterial({ map: archTex }), new THREE.MeshBasicMaterial({ map: archTex })
+      ]);
+      archSign.position.set(0, 4.1, 8.2); scene.add(archSign);
+
+      // Stall 1 (Order)
+      const s1 = createMarketStall(course.stall1);
+      s1.position.set(-3.6, 0, 2.2); s1.rotation.y = Math.PI / 2; scene.add(s1);
+      world3D.vendorNPC = s1.userData.npc;
+
+      // Bench (Eat)
+      const benchGroup = new THREE.Group();
+      addToonMesh(benchGroup, new THREE.BoxGeometry(2.6, 0.16, 0.72), course.benchColor, 0, 0.52, 0);
+      addToonMesh(benchGroup, new THREE.BoxGeometry(0.16, 0.5, 0.62), 0x451a03, -1.0, 0.25, 0);
+      addToonMesh(benchGroup, new THREE.BoxGeometry(0.16, 0.5, 0.62), 0x451a03, 1.0, 0.25, 0);
+      const sitNPC = createCartoonNPC(0xfacc15, 0x451a03); sitNPC.position.set(-0.65, 0.32, 0); benchGroup.add(sitNPC);
+      benchGroup.position.set(3.4, 0, 1.5); benchGroup.rotation.y = -Math.PI / 2; scene.add(benchGroup);
+
+      // Trash Bin
+      const binGroup = new THREE.Group();
+      addToonMesh(binGroup, new THREE.BoxGeometry(0.75, 0.92, 0.75), 0x059669, 0, 0.46, 0);
+      const binFront = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.46), new THREE.MeshBasicMaterial({ map: createSignTexture(course.binTitle, course.binSub, '#ecfdf5', '#059669') }));
+      binFront.position.set(0, 0.54, 0.385); binGroup.add(binFront);
+      binGroup.position.set(3.4, 0, -1.3); binGroup.rotation.y = -Math.PI / 2; scene.add(binGroup);
+
+      // Stall 2 (Decor)
+      const s2 = createMarketStall(course.stall2);
+      s2.position.set(-3.6, 0, -4.5); s2.rotation.y = Math.PI / 2; scene.add(s2);
+
+      // Landmark Photo Zone
+      const photoGroup = new THREE.Group();
+      photoGroup.add(createCityLandmark(course.landmarkType));
+      const pSign = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 0.85), new THREE.MeshBasicMaterial({ map: createSignTexture(course.photoTitle, course.photoSub, '#eff6ff', '#2563eb') }));
+      pSign.position.set(2.1, 1.3, 0); photoGroup.add(pSign);
+      addToonMesh(photoGroup, new THREE.CylinderGeometry(0.06, 0.06, 1.1, 6), 0x1e293b, 2.1, 0.55, -0.05);
+      photoGroup.position.set(0, 0, -10.5); scene.add(photoGroup);
+
+      // Trees
+      [[-4.4, -8.8], [4.4, -8.8], [4.4, -4.8], [-4.4, 5.5], [4.4, 5.5]].forEach(([tx, tz]) => {
+        const t = createCityTree(course.treeType); t.position.set(tx, 0, tz); scene.add(t);
+      });
+
+      // Walking Tourists
+      world3D.walkers = [
+        { color: 0xf472b6, hair: 0x1e293b, x: -0.9, z: 4.5, dir: -1, speed: 1.5 },
+        { color: 0x38bdf8, hair: 0x451a03, x: 1.0, z: -3.5, dir: 1, speed: 1.35 },
+        { color: 0xa78bfa, hair: 0x1e293b, x: 0.2, z: -7.5, dir: 1, speed: 1.2 }
+      ].map(cfg => {
+        const npc = createCartoonNPC(cfg.color, cfg.hair);
+        npc.position.set(cfg.x, 0, cfg.z); npc.rotation.y = cfg.dir > 0 ? 0 : Math.PI;
+        scene.add(npc);
+        return { npc, ...cfg, stunned: 0 };
+      });
+
+      world3D.interactables = [
+        { id: 'order', x: -2.0, z: 2.2, radius: 2.5, label: course.labels.order },
+        { id: 'bench', x: 2.1, z: 1.5, radius: 2.3, label: course.labels.bench },
+        { id: 'trash', x: 2.1, z: -1.3, radius: 2.2, label: course.labels.trash },
+        { id: 'photo', x: 0, z: -8.3, radius: 2.9, label: course.labels.photo }
+      ];
+
+      world3D.scene = scene;
+      if (!world3D.controlsBound) { bind3DControls(); world3D.controlsBound = true; }
+    }
+
+    function bind3DControls() {
+      const shell = document.getElementById('world3d-shell');
+      const joyZone = document.getElementById('joystick-zone');
+      const joyKnob = document.getElementById('joystick-knob');
+
+      window.addEventListener('keydown', e => {
+        if (!world3D.active) return;
+        world3D.keys[e.code] = true;
+        if (e.code === 'Space' || e.code === 'KeyE') trigger3DInteract();
+      });
+      window.addEventListener('keyup', e => { world3D.keys[e.code] = false; });
+
+      shell.addEventListener('pointerdown', e => {
+        if (!world3D.active) return;
+        if (e.target.closest('.joystick-zone') || e.target.closest('button') || e.target.closest('.mission-panel')) return;
+        world3D.drag.active = true; world3D.drag.lastX = e.clientX; world3D.drag.lastY = e.clientY;
+      });
+      window.addEventListener('pointermove', e => {
+        if (!world3D.active || !world3D.drag.active) return;
+        const dx = e.clientX - world3D.drag.lastX;
+        const dy = e.clientY - world3D.drag.lastY;
+        world3D.drag.lastX = e.clientX; world3D.drag.lastY = e.clientY;
+        world3D.yaw -= dx * 0.0055;
+        world3D.pitch = Math.max(-0.45, Math.min(0.45, world3D.pitch - dy * 0.004));
+      });
+      window.addEventListener('pointerup', () => { world3D.drag.active = false; });
+
+      let joyTouchId = null;
+      const updateJoy = (cx0, cy0) => {
+        const rect = joyZone.getBoundingClientRect();
+        const maxR = 36;
+        let dx = cx0 - (rect.left + rect.width / 2);
+        let dy = cy0 - (rect.top + rect.height / 2);
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+        joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+        world3D.joy.x = dx / maxR; world3D.joy.y = dy / maxR;
+      };
+      joyZone.addEventListener('pointerdown', e => { e.stopPropagation(); joyTouchId = e.pointerId; joyZone.setPointerCapture(e.pointerId); updateJoy(e.clientX, e.clientY); });
+      joyZone.addEventListener('pointermove', e => { if (e.pointerId === joyTouchId) updateJoy(e.clientX, e.clientY); });
+      const resetJoy = e => { if (e.pointerId !== joyTouchId) return; joyTouchId = null; world3D.joy.x = 0; world3D.joy.y = 0; joyKnob.style.transform = 'translate(-50%, -50%)'; };
+      joyZone.addEventListener('pointerup', resetJoy);
+      joyZone.addEventListener('pointercancel', resetJoy);
+    }
+
+    function openWorld3D(cityId) {
+      const course = COURSES_3D[cityId] || COURSES_3D.jeju;
+      const overlay = document.getElementById('world3d-overlay');
+      overlay.classList.add('active');
+      if (typeof THREE === 'undefined') { showToast('3D 엔진 로드 실패'); overlay.classList.remove('active'); return; }
+
+      world3D.course = course;
+      buildWorld3DScene(course);
+
+      world3D.active = true;
+      world3D.pos = { x: 0, z: 11.2 };
+      world3D.yaw = 0; world3D.pitch = -0.03;
+      world3D.heldItem = null;
+      world3D.missions = { order: false, eat: false, trash: false, photo: false };
+      world3D.mannerMistakes = 0; world3D.bumpCooldown = 0;
+
+      document.getElementById('hud3d-course-title').textContent = course.title;
+      update3DMissionUI();
+      updateFPHand();
+      show3DSub(course.msgs.welcome);
+      world3D.clock.start();
+      loopWorld3D();
+    }
+
+    function exitWorld3D(completed) {
+      world3D.active = false;
+      if (world3D.animId) cancelAnimationFrame(world3D.animId);
+      document.getElementById('world3d-overlay').classList.remove('active');
+
+      if (completed && world3D.course) {
+        const c = world3D.course;
+        const doneCount = Object.values(world3D.missions).filter(Boolean).length;
+        const satGain = Math.max(14, 34 + (doneCount === 4 ? 10 : 0) - world3D.mannerMistakes * 6);
+        if (state.launched3DFromBooking) {
+          showToast(`${c.title} 완료! (미션 ${doneCount}/4 · 만족도 +${satGain})`);
+        } else {
+          state.budget = Math.max(0, state.budget - c.cost);
+          state.totalSpent += c.cost;
+          state.stamina = Math.max(0, state.stamina - 14);
+          state.satisfaction += satGain;
+          state.doneActions[c.actionId] = (state.doneActions[c.actionId] || 0) + 1;
+          addLog(`🎮 [3D 체험] ${c.shortName} 완료 (미션 ${doneCount}/4, 만족도 +${satGain})`);
+          showToast(`🎮 ${c.shortName} 3D 체험 완료! 만족도 +${satGain}`);
+          advanceTime();
+        }
+      }
+    }
+
+    function show3DStamp(text, type = 'right') {
+      const el = document.getElementById('stamp3d-banner');
+      el.textContent = text; el.className = `show ${type}`;
+      clearTimeout(window.__stamp3dTimer);
+      window.__stamp3dTimer = setTimeout(() => { el.className = ''; }, 1650);
+    }
+
+    function show3DSub(text) {
+      const box = document.getElementById('sub3d-box');
+      box.innerHTML = `<div class="sub3d-pill">${text}</div>`;
+      clearTimeout(window.__sub3dTimer);
+      window.__sub3dTimer = setTimeout(() => { box.innerHTML = ''; }, 3600);
+    }
+
+    function updateFPHand() {
+      const hand = document.getElementById('fp-hand');
+      const walkBtn = document.getElementById('btn-walkeat');
+      if (!world3D.heldItem) { walkBtn.style.display = 'none'; hand.innerHTML = ''; return; }
+
+      const type = world3D.course.itemType;
+      const isFull = world3D.heldItem === 'full';
+      walkBtn.style.display = isFull ? 'block' : 'none';
+
+      let itemSvg = '';
+      if (type === 'skewer') {
+        itemSvg = `<line x1="88" y1="108" x2="36" y2="24" stroke="#0f172a" stroke-width="8" stroke-linecap="round"/><line x1="88" y1="108" x2="36" y2="24" stroke="#fef3c7" stroke-width="4" stroke-linecap="round"/>` +
+          (isFull ? `<circle cx="48" cy="43" r="14" fill="#9a3412" stroke="#0f172a" stroke-width="3.5"/><circle cx="60" cy="63" r="14" fill="#ea580c" stroke="#0f172a" stroke-width="3.5"/><circle cx="72" cy="83" r="14" fill="#7c2d12" stroke="#0f172a" stroke-width="3.5"/>` : '');
+      } else if (type === 'dango') {
+        itemSvg = `<line x1="88" y1="108" x2="36" y2="24" stroke="#0f172a" stroke-width="8" stroke-linecap="round"/><line x1="88" y1="108" x2="36" y2="24" stroke="#fef3c7" stroke-width="4" stroke-linecap="round"/>` +
+          (isFull ? `<circle cx="48" cy="43" r="14" fill="#f9a8d4" stroke="#0f172a" stroke-width="3.5"/><circle cx="60" cy="63" r="14" fill="#ffffff" stroke="#0f172a" stroke-width="3.5"/><circle cx="72" cy="83" r="14" fill="#86efac" stroke="#0f172a" stroke-width="3.5"/>` : '');
+      } else if (type === 'mango') {
+        itemSvg = `<ellipse cx="62" cy="78" rx="34" ry="18" fill="#fef3c7" stroke="#0f172a" stroke-width="3.5"/>` +
+          (isFull ? `<ellipse cx="52" cy="70" rx="16" ry="11" fill="#ffffff" stroke="#0f172a" stroke-width="3"/><ellipse cx="74" cy="68" rx="16" ry="10" fill="#facc15" stroke="#0f172a" stroke-width="3"/>` : '');
+      } else { // croissant
+        itemSvg = `<rect x="30" y="72" width="66" height="16" rx="6" fill="#e2e8f0" stroke="#0f172a" stroke-width="3.5"/>` +
+          (isFull ? `<path d="M36 72 C42 42, 84 42, 90 72 Z" fill="#f59e0b" stroke="#0f172a" stroke-width="3.5"/>` : '');
+      }
+
+      hand.innerHTML = `
+        <svg viewBox="0 0 140 140" width="140" height="140">
+          ${itemSvg}
+          <path d="M72 95 C68 82, 92 78, 102 92 L128 118 L108 136 L72 95 Z" fill="#fde2c4" stroke="#0f172a" stroke-width="3.5"/>
+          <path d="M98 106 L138 122 L134 140 L94 140 Z" fill="#2563eb" stroke="#0f172a" stroke-width="3.5"/>
+        </svg>
+      `;
+    }
+
+    function update3DMissionUI() {
+      const m = world3D.missions;
+      const list = world3D.course.missions;
+      document.getElementById('mission-progress').textContent = `${Object.values(m).filter(Boolean).length} / 4`;
+      const setM = (id, done, text) => {
+        const el = document.getElementById(id);
+        el.className = 'mission-item' + (done ? ' done' : '');
+        el.textContent = (done ? '✅ ' : '⬜ ') + text;
+      };
+      setM('m-order', m.order, list[0]);
+      setM('m-eat', m.eat, list[1]);
+      setM('m-trash', m.trash, list[2]);
+      setM('m-photo', m.photo, list[3]);
+    }
+
+    function tryWalkEat() {
+      if (world3D.heldItem !== 'full') return;
+      SFX.wrong();
+      world3D.mannerMistakes += 1;
+      show3DStamp('매너 주의! ❌', 'wrong');
+      show3DSub(world3D.course.msgs.walkEat);
+    }
+
+    function trigger3DInteract() {
+      const allDone = Object.values(world3D.missions).every(Boolean);
+      if (allDone && !world3D.activeZone) { SFX.right(); exitWorld3D(true); return; }
+      if (!world3D.activeZone) return;
+      const z = world3D.activeZone.id;
+      const msgs = world3D.course.msgs;
+
+      if (z === 'order') {
+        if (world3D.heldItem) { show3DSub('이미 음식을 들고 있어요! 오른쪽 자리에 앉아 드세요.'); return; }
+        SFX.coin();
+        world3D.heldItem = 'full';
+        world3D.missions.order = true;
+        updateFPHand(); update3DMissionUI();
+        show3DSub(msgs.orderDone);
+      } else if (z === 'bench') {
+        if (world3D.heldItem !== 'full') { show3DSub('먼저 왼쪽 노점에서 음식을 주문해서 가져오세요!'); return; }
+        SFX.eat();
+        const hand = document.getElementById('fp-hand');
+        hand.classList.add('eat-anim');
+        setTimeout(() => {
+          hand.classList.remove('eat-anim');
+          world3D.heldItem = 'empty';
+          world3D.missions.eat = true;
+          updateFPHand(); update3DMissionUI();
+          SFX.right();
+          show3DStamp('RIGHT WAY! 👍', 'right');
+          show3DSub(msgs.eatDone);
+        }, 420);
+      } else if (z === 'trash') {
+        if (world3D.heldItem !== 'empty') { show3DSub('다 먹은 빈 용기/꼬치가 있을 때 정리할 수 있어요!'); return; }
+        SFX.right();
+        world3D.heldItem = null;
+        world3D.missions.trash = true;
+        updateFPHand(); update3DMissionUI();
+        show3DStamp('깔끔한 매너! ✨', 'right');
+        show3DSub(msgs.trashDone);
+      } else if (z === 'photo') {
+        SFX.shutter();
+        const flash = document.getElementById('flash3d');
+        flash.classList.add('flash');
+        setTimeout(() => flash.classList.remove('flash'), 120);
+        world3D.missions.photo = true;
+        update3DMissionUI();
+        show3DStamp('찰칵! 인생샷 📸', 'right');
+        const allComplete = Object.values(world3D.missions).every(Boolean);
+        show3DSub(allComplete ? '🎉 모든 미션을 완료했어요! 아래 [체험 완료] 버튼을 눌러 정산하세요!' : msgs.photoDone);
+      }
+    }
+
+    function loopWorld3D() {
+      if (!world3D.active) return;
+      world3D.animId = requestAnimationFrame(loopWorld3D);
+      const dt = Math.min(0.05, world3D.clock.getDelta());
+      const t = world3D.clock.elapsedTime;
+
+      let fwd = -world3D.joy.y, right = world3D.joy.x;
+      if (world3D.keys['KeyW'] || world3D.keys['ArrowUp']) fwd += 1;
+      if (world3D.keys['KeyS'] || world3D.keys['ArrowDown']) fwd -= 1;
+      if (world3D.keys['KeyD']) right += 1;
+      if (world3D.keys['KeyA']) right -= 1;
+      if (world3D.keys['ArrowLeft']) world3D.yaw += 2.0 * dt;
+      if (world3D.keys['ArrowRight']) world3D.yaw -= 2.0 * dt;
+
+      const moving = Math.hypot(fwd, right) > 0.08;
+      if (moving) {
+        const len = Math.max(1, Math.hypot(fwd, right));
+        fwd /= len; right /= len;
+        const speed = 3.6;
+        const sinY = Math.sin(world3D.yaw), cosY = Math.cos(world3D.yaw);
+        world3D.pos.x = Math.max(-2.15, Math.min(2.15, world3D.pos.x + (-sinY * fwd + cosY * right) * speed * dt));
+        world3D.pos.z = Math.max(-8.8, Math.min(12.2, world3D.pos.z + (-cosY * fwd - sinY * right) * speed * dt));
+      }
+
+      const bob = moving ? Math.sin(t * 10) * 0.055 : 0;
+      world3D.camera.position.set(world3D.pos.x, 1.62 + bob, world3D.pos.z);
+      world3D.camera.rotation.y = world3D.yaw;
+      world3D.camera.rotation.x = world3D.pitch;
+
+      const hand = document.getElementById('fp-hand');
+      if (moving && world3D.heldItem) hand.classList.add('bob'); else hand.classList.remove('bob');
+
+      if (world3D.vendorNPC) world3D.vendorNPC.userData.rightArm.rotation.z = Math.sin(t * 4) * 0.25 - 0.2;
+
+      if (world3D.bumpCooldown > 0) world3D.bumpCooldown -= dt;
+      world3D.walkers.forEach(w => {
+        if (w.stunned > 0) {
+          w.stunned -= dt;
+          w.npc.userData.leftArm.rotation.z = Math.sin(t * 25) * 0.6;
+          w.npc.userData.rightArm.rotation.z = -Math.sin(t * 25) * 0.6;
+          return;
+        }
+        w.z += w.dir * w.speed * dt;
+        if (w.z > 9.5) { w.dir = -1; w.npc.rotation.y = Math.PI; }
+        if (w.z < -8.0) { w.dir = 1; w.npc.rotation.y = 0; }
+        w.npc.position.z = w.z;
+        w.npc.position.y = Math.abs(Math.sin(t * 7 + w.x)) * 0.06;
+        w.npc.userData.leftArm.rotation.x = Math.sin(t * 7) * 0.45;
+        w.npc.userData.rightArm.rotation.x = -Math.sin(t * 7) * 0.45;
+
+        if (Math.hypot(world3D.pos.x - w.npc.position.x, world3D.pos.z - w.npc.position.z) < 1.05 && world3D.heldItem === 'full' && world3D.bumpCooldown <= 0) {
+          world3D.bumpCooldown = 3.2; w.stunned = 1.8; world3D.mannerMistakes += 1;
+          SFX.wrong();
+          show3DStamp('앗! 부딪혔다! 😱', 'wrong');
+          show3DSub(world3D.course.msgs.bump);
+        }
+      });
+
+      let found = null;
+      for (const z of world3D.interactables) {
+        if (Math.hypot(world3D.pos.x - z.x, world3D.pos.z - z.z) <= z.radius) { found = z; break; }
+      }
+      world3D.activeZone = found;
+
+      const btn = document.getElementById('btn-interact');
+      const allDone = Object.values(world3D.missions).every(Boolean);
+      if (found) { btn.disabled = false; btn.className = 'btn-interact3d'; btn.textContent = found.label; }
+      else if (allDone) { btn.disabled = false; btn.className = 'btn-interact3d finish'; btn.textContent = '🎉 체험 완료 및 정산'; }
+      else { btn.disabled = true; btn.className = 'btn-interact3d'; btn.textContent = '가까이 이동하세요'; }
+
+      world3D.renderer.render(world3D.scene, world3D.camera);
+    }
+
+    // =========================================================
+    // 6. EVENT HANDLERS
+    // =========================================================
+    window.selectCity = (id) => { state.selectedCity = id; render(); };
+    window.selectDays = (d) => { state.selectedDays = d; render(); };
+    window.selectTier = (id) => { state.selectedTier = id; render(); };
+    window.startTrip = startTrip;
+    window.performAction = performAction;
+    window.flyToCity = flyToCity;
+    window.switchTab = (t) => { state.tab = t; render(); };
+    window.chooseLodging = chooseLodging;
+    window.resolveEvent = resolveEvent;
+    window.resolveExhausted = resolveExhausted;
+    window.confirmEarlyReturn = () => { if (confirm('지금 조기 귀국하시겠습니까?')) finishTrip(true); };
+    window.resetToBooking = () => { state.screen = 'booking'; render(); };
+    window.quickLaunch3D = (cityId) => { state.launched3DFromBooking = true; openWorld3D(cityId); };
+    window.exitWorld3D = exitWorld3D;
+    window.trigger3DInteract = trigger3DInteract;
+    window.tryWalkEat = tryWalkEat;
+
+    render();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1718 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>JOB v5 - 넓은 편의점 & 움직이는 알바</title>
+  <style>
+    :root {
+      --ink: #1e1b18;
+      --bg: #fff6e5;
+      --panel: #fffdf8;
+      --cream: #f7ebd2;
+      --accent: #ff7a59;
+      --yellow: #ffd166;
+      --right: #2ec4b6;
+      --wrong: #ff4d4f;
+      --blue: #5dade2;
+      --shadow: 4px 4px 0px #1e1b18;
+      --shadow-sm: 2px 2px 0px #1e1b18;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: #e8dcc4;
+      background-image: radial-gradient(#d5c5a5 1.5px, transparent 1.5px);
+      background-size: 18px 18px;
+      font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--ink);
+      display: flex;
+      justify-content: center;
+      min-height: 100dvh;
+      overflow: hidden;
+    }
+
+    #app {
+      width: 100%;
+      max-width: 500px;
+      height: 100dvh;
+      background: var(--bg);
+      border-left: 3px solid var(--ink);
+      border-right: 3px solid var(--ink);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+
+    @media (max-width: 500px) {
+      #app { border: none; }
+    }
+
+    /* Top HUD */
+    .hud {
+      background: var(--yellow);
+      border-bottom: 3px solid var(--ink);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      z-index: 20;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 900;
+      font-size: 18px;
+      letter-spacing: -0.5px;
+    }
+
+    .brand-badge {
+      background: var(--ink);
+      color: #fff;
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pill {
+      background: #fff;
+      border: 2.5px solid var(--ink);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-weight: 800;
+      font-size: 14px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .icon-btn {
+      background: #fff;
+      border: 2.5px solid var(--ink);
+      border-radius: 10px;
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      font-size: 16px;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+    }
+    .icon-btn:active { transform: translate(2px, 2px); box-shadow: none; }
+
+    /* Main Content */
+    .main {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      padding-bottom: 84px;
+      position: relative;
+    }
+    .main.work-mode {
+      padding: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Bottom Navigation */
+    .nav {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: #fff;
+      border-top: 3px solid var(--ink);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+      gap: 8px;
+      z-index: 25;
+    }
+
+    .nav-btn {
+      background: var(--cream);
+      border: 2.5px solid var(--ink);
+      border-radius: 14px;
+      padding: 8px 4px;
+      font-weight: 800;
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+    }
+    .nav-btn .emoji { font-size: 18px; }
+    .nav-btn.active { background: var(--accent); color: #fff; transform: translateY(-2px); }
+    .nav-btn:active { transform: translate(2px, 2px); box-shadow: none; }
+
+    /* Cards & Buttons */
+    .card {
+      background: var(--panel);
+      border: 3px solid var(--ink);
+      border-radius: 18px;
+      padding: 14px;
+      box-shadow: var(--shadow);
+      margin-bottom: 14px;
+    }
+
+    .btn {
+      background: var(--yellow);
+      border: 3px solid var(--ink);
+      border-radius: 14px;
+      padding: 10px 14px;
+      font-weight: 900;
+      font-size: 15px;
+      color: var(--ink);
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
+    .btn.primary { background: var(--accent); color: #fff; }
+    .btn.green { background: var(--right); color: #fff; }
+    .btn.blue { background: var(--blue); color: #fff; }
+    .btn.ghost { background: #fff; }
+    .btn.full { width: 100%; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .section-title {
+      font-size: 18px;
+      font-weight: 900;
+      margin: 0 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Room View */
+    .room-stage {
+      background: linear-gradient(180deg, #cfe9ff 0%, #eaf6ff 60%, #f5e6ca 100%);
+      border: 3px solid var(--ink);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+    #roomSvg { width: 100%; height: auto; display: block; }
+
+    .room-hud-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .cozy-bar-wrap {
+      flex: 1;
+      background: #fff;
+      border: 2.5px solid var(--ink);
+      border-radius: 12px;
+      padding: 6px 10px;
+      box-shadow: var(--shadow-sm);
+    }
+    .cozy-label {
+      font-size: 12px;
+      font-weight: 800;
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+    .progress-track {
+      height: 10px;
+      background: var(--cream);
+      border: 2px solid var(--ink);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #ff9f1c, #ff7a59);
+      transition: width 0.3s ease;
+    }
+
+    .owned-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip {
+      background: #fff;
+      border: 2.5px solid var(--ink);
+      border-radius: 12px;
+      padding: 6px 10px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .chip.placed { background: #d8f8f5; }
+
+    /* Job Grid */
+    .job-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .job-card {
+      background: #fff;
+      border: 3px solid var(--ink);
+      border-radius: 18px;
+      padding: 14px 12px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .job-card:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
+    .job-icon {
+      width: 62px;
+      height: 62px;
+      border-radius: 16px;
+      border: 3px solid var(--ink);
+      display: grid;
+      place-items: center;
+      font-size: 32px;
+      box-shadow: var(--shadow-sm);
+    }
+    .job-name { font-weight: 900; font-size: 16px; }
+    .job-desc { font-size: 12px; color: #5c5346; line-height: 1.3; font-weight: 600; }
+    .job-pay {
+      margin-top: 2px;
+      background: var(--yellow);
+      border: 2px solid var(--ink);
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 900;
+    }
+
+    /* Shop Grid */
+    .shop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .shop-item {
+      background: #fff;
+      border: 3px solid var(--ink);
+      border-radius: 16px;
+      padding: 12px 10px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 6px;
+    }
+    .shop-emoji {
+      font-size: 30px;
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      background: var(--cream);
+      border: 2.5px solid var(--ink);
+      display: grid;
+      place-items: center;
+    }
+    .shop-name { font-weight: 900; font-size: 14px; }
+    .shop-meta { font-size: 11px; font-weight: 700; color: #6c6255; }
+
+    /* Moving Job Canvas Stage */
+    .work-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 8px;
+      flex-shrink: 0;
+    }
+
+    .canvas-wrap {
+      flex: 1;
+      background: #fff;
+      border: 3.5px solid var(--ink);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    #gameCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    /* POS Payment Overlay (Convenience Store) */
+    .pos-pay-bar {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      background: rgba(255, 253, 248, 0.96);
+      border: 3px solid var(--ink);
+      border-radius: 16px;
+      padding: 10px;
+      box-shadow: var(--shadow);
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 35;
+    }
+    .pos-pay-bar.show { display: flex; }
+    .pos-pay-title {
+      font-size: 13px;
+      font-weight: 900;
+      text-align: center;
+    }
+    .pos-pay-btns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .work-hint {
+      margin-top: 8px;
+      background: #fff;
+      border: 2.5px solid var(--ink);
+      border-radius: 12px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 800;
+      text-align: center;
+      box-shadow: var(--shadow-sm);
+      flex-shrink: 0;
+    }
+
+    /* Comic Stamp Overlay */
+    .stamp-overlay {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      pointer-events: none;
+      z-index: 30;
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+    .stamp-overlay.show { opacity: 1; }
+    .stamp-badge {
+      font-size: 26px;
+      font-weight: 900;
+      padding: 6px 18px;
+      border-radius: 14px;
+      border: 3.5px solid var(--ink);
+      box-shadow: 4px 4px 0 var(--ink);
+      color: #fff;
+      text-shadow: 2px 2px 0 var(--ink);
+      white-space: nowrap;
+    }
+    .stamp-badge.right { background: var(--right); }
+    .stamp-badge.wrong { background: var(--wrong); }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(30,27,24,0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 60;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 380px;
+      background: var(--panel);
+      border: 3.5px solid var(--ink);
+      border-radius: 22px;
+      padding: 18px;
+      box-shadow: 6px 6px 0 var(--ink);
+      text-align: center;
+    }
+    .receipt-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 0;
+      border-bottom: 2px dashed #d6cab8;
+      font-weight: 800;
+      font-size: 14px;
+    }
+    .receipt-row.total {
+      border-bottom: none;
+      font-size: 18px;
+      color: var(--accent);
+      padding-top: 10px;
+    }
+
+    .toast {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: var(--ink);
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 13px;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s ease;
+      z-index: 70;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header class="hud">
+      <div class="brand">
+        <span>💼 JOB</span>
+        <span class="brand-badge">v5</span>
+      </div>
+      <div class="hud-stats">
+        <div class="pill">💰 <span id="moneyText">0</span>원</div>
+        <button class="icon-btn" id="soundBtn" title="소리 켜기/끄기">🔊</button>
+      </div>
+    </header>
+
+    <main class="main" id="mainView"></main>
+
+    <nav class="nav" id="bottomNav">
+      <button class="nav-btn active" data-tab="room">
+        <span class="emoji">🏠</span>
+        <span>내 방</span>
+      </button>
+      <button class="nav-btn" data-tab="jobs">
+        <span class="emoji">🏃</span>
+        <span>움직이는 알바</span>
+      </button>
+      <button class="nav-btn" data-tab="shop">
+        <span class="emoji">🛋️</span>
+        <span>가구 상점</span>
+      </button>
+    </nav>
+
+    <div class="modal-backdrop" id="resultModal">
+      <div class="modal" id="resultModalBody"></div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <script>
+    // ===================== AUDIO (Web Audio API) =====================
+    const SFX = {
+      enabled: true,
+      ctx: null,
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+      },
+      tone(freq, dur = 0.1, type = 'triangle', vol = 0.14, delay = 0) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur);
+      },
+      pop() { this.tone(540, 0.07, 'sine', 0.14); },
+      beep() { this.tone(1180, 0.06, 'square', 0.08); },
+      cash() {
+        this.tone(880, 0.06, 'sine', 0.14, 0);
+        this.tone(1320, 0.14, 'sine', 0.16, 0.06);
+      },
+      right() {
+        this.tone(523.25, 0.1, 'triangle', 0.16, 0);
+        this.tone(659.25, 0.1, 'triangle', 0.16, 0.07);
+        this.tone(783.99, 0.2, 'triangle', 0.18, 0.14);
+      },
+      wrong() {
+        this.tone(190, 0.15, 'sawtooth', 0.14, 0);
+        this.tone(135, 0.22, 'sawtooth', 0.14, 0.1);
+      },
+      coin() {
+        this.tone(987, 0.07, 'sine', 0.14, 0);
+        this.tone(1318, 0.16, 'sine', 0.16, 0.06);
+      }
+    };
+
+    // ===================== DATA =====================
+    const FURNITURE_CATALOG = [
+      { id: 'rug', name: '포근 원형 러그', emoji: '🧶', price: 2500, cozy: 10, desc: '방 분위기를 따뜻하게!' },
+      { id: 'bed', name: '구름 싱글 침대', emoji: '🛏️', price: 4500, cozy: 20, desc: '퇴근 후 꿀잠 필수템' },
+      { id: 'desk', name: '원목 작업 책상', emoji: '🖥️', price: 5000, cozy: 20, desc: '노트북과 스탠드 포함' },
+      { id: 'plant', name: '몬스테라 화분', emoji: '🪴', price: 3000, cozy: 12, desc: '초록초록 힐링 포인트' },
+      { id: 'lamp', name: '노란 스탠드 조명', emoji: '💡', price: 3500, cozy: 14, desc: '아늑한 무드등' },
+      { id: 'poster', name: '카툰 고양이 포스터', emoji: '🖼️', price: 2000, cozy: 8, desc: '벽이 허전할 때 딱!' },
+      { id: 'shelf', name: '미니 책장', emoji: '📚', price: 4200, cozy: 16, desc: '만화책이 가득 꽂혀있어요' },
+      { id: 'cat', name: '식빵 굽는 치즈냥', emoji: '🐱', price: 8000, cozy: 30, desc: '방에서 골골대는 룸메이트' },
+      { id: 'arcade', name: '미니 오락기', emoji: '🕹️', price: 9500, cozy: 35, desc: '알바 끝내고 한 판!' },
+      { id: 'coffee_maker', name: '홈카페 머신', emoji: '☕', price: 6500, cozy: 25, desc: '집에서도 라떼 한 잔' }
+    ];
+
+    const JOBS = [
+      {
+        id: 'barista',
+        name: '바리스타',
+        place: '동네 카페',
+        emoji: '☕',
+        color: '#ffd6a5',
+        payText: '서빙당 ₩900+',
+        desc: '음료 기계로 달려가 픽업하고 손님 테이블로 서빙!',
+        hint: '드래그/WASD로 이동! 아래 기계에서 음료를 집어 위쪽 손님에게 가져다주세요.'
+      },
+      {
+        id: 'convenience',
+        name: '편의점 알바',
+        place: '24시 대형 마트',
+        emoji: '🏪',
+        color: '#caffbf',
+        payText: '진열·결제 ₩900+',
+        desc: '넓은 매장에서 여유롭게 3칸 재고 진열 & 카드/현금 결제!',
+        hint: '재고가 천천히 줄어듭니다! 창고(📦)에서 부족한 진열대를 채우고 계산대(💳)를 응대하세요.'
+      },
+      {
+        id: 'bakery',
+        name: '제빵사',
+        place: '황금 빵집',
+        emoji: '🥐',
+        color: '#fdffb6',
+        payText: '서빙당 ₩1,100+',
+        desc: '반죽을 오븐에 넣고 황금빛 빵이 되면 손님에게 배달!',
+        hint: '반죽(🥟) 집기 → 오븐(🔥)에 넣기 → 황금빵(🥐) 꺼내서 위쪽 손님에게 서빙! (타면 🗑️)'
+      },
+      {
+        id: 'delivery',
+        name: '택배 기사',
+        place: '번개 물류',
+        emoji: '📦',
+        color: '#a0c4ff',
+        payText: '분류당 ₩800+',
+        desc: '컨베이어 벨트에서 택배를 집어 색깔별 트럭에 상차!',
+        hint: '왼쪽 벨트에서 택배를 집어 색깔(🔴서울/🔵부산/🟢제주)에 맞는 오른쪽 트럭으로 달려가세요!'
+      }
+    ];
+
+    const DEFAULT_STATE = {
+      money: 2000,
+      owned: ['poster'],
+      placed: ['poster'],
+      shiftsDone: 0,
+      jobStats: { barista: 0, convenience: 0, bakery: 0, delivery: 0 }
+    };
+
+    const SAVE_KEY = 'job_game_v5_save';
+    let state = loadState();
+    let currentTab = 'room';
+    let activeJobId = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem('job_game_v4_save') || localStorage.getItem('job_game_v3_save') || localStorage.getItem('job_game_v2_save') || localStorage.getItem('job_game_v1_save');
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        return {
+          ...structuredClone(DEFAULT_STATE),
+          ...parsed,
+          jobStats: { ...DEFAULT_STATE.jobStats, ...(parsed.jobStats || {}) }
+        };
+      } catch {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+      updateHud();
+    }
+
+    function updateHud() {
+      document.getElementById('moneyText').textContent = state.money.toLocaleString();
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+    }
+
+    // ===================== ISOMETRIC 2.5D ROOM =====================
+    function getCozyScore() {
+      return state.placed.reduce((sum, id) => {
+        const item = FURNITURE_CATALOG.find(f => f.id === id);
+        return sum + (item ? item.cozy : 0);
+      }, 0);
+    }
+
+    function getRoomTitle(cozy) {
+      if (cozy >= 150) return '👑 럭셔리 드림 하우스';
+      if (cozy >= 100) return '🌟 감성 가득 원룸';
+      if (cozy >= 55) return '🪴 아늑한 자취방';
+      if (cozy >= 20) return '📦 막 이사 온 방';
+      return '🏚️ 텅 빈 시작의 방';
+    }
+
+    function renderIsometricRoomSVG() {
+      const has = id => state.placed.includes(id);
+      return `
+        <svg id="roomSvg" viewBox="0 0 420 290" xmlns="http://www.w3.org/2000/svg">
+          <rect width="420" height="290" fill="#dff3ff"/>
+          <g opacity="0.85">
+            <ellipse cx="64" cy="44" rx="28" ry="12" fill="#fff"/>
+            <ellipse cx="356" cy="50" rx="30" ry="13" fill="#fff"/>
+          </g>
+          <polygon points="210,36 42,116 42,208 210,128" fill="#fff3d6" stroke="#1e1b18" stroke-width="3.5" stroke-linejoin="round"/>
+          <polygon points="210,36 378,116 378,208 210,128" fill="#ffe4b8" stroke="#1e1b18" stroke-width="3.5" stroke-linejoin="round"/>
+          <polygon points="210,128 378,208 210,282 42,208" fill="#e6b88a" stroke="#1e1b18" stroke-width="3.5" stroke-linejoin="round"/>
+          <g stroke="#c9935f" stroke-width="2" opacity="0.65">
+            <line x1="168" y1="148" x2="336" y2="227"/>
+            <line x1="126" y1="168" x2="294" y2="245"/>
+            <line x1="84" y1="188" x2="252" y2="264"/>
+          </g>
+          <g>
+            <polygon points="262,84 326,114 326,162 262,132" fill="#9be3ff" stroke="#1e1b18" stroke-width="3" stroke-linejoin="round"/>
+            <line x1="294" y1="99" x2="294" y2="147" stroke="#1e1b18" stroke-width="2.5"/>
+            <line x1="262" y1="108" x2="326" y2="138" stroke="#1e1b18" stroke-width="2.5"/>
+            <polygon points="262,132 326,162 276,220 212,190" fill="#fff7ae" opacity="0.22"/>
+          </g>
+          ${has('poster') ? `
+            <g>
+              <polygon points="104,104 152,81 152,124 104,147" fill="#ffd166" stroke="#1e1b18" stroke-width="3" stroke-linejoin="round"/>
+              <circle cx="128" cy="114" r="11" fill="#fff" stroke="#1e1b18" stroke-width="2.5"/>
+              <circle cx="124" cy="113" r="1.8" fill="#1e1b18"/>
+              <circle cx="132" cy="113" r="1.8" fill="#1e1b18"/>
+            </g>` : ''}
+          ${has('rug') ? `
+            <g>
+              <ellipse cx="210" cy="208" rx="68" ry="30" fill="#ff8fa3" stroke="#1e1b18" stroke-width="3"/>
+              <ellipse cx="210" cy="208" rx="48" ry="20" fill="#ffd6e0" stroke="#1e1b18" stroke-width="2.5"/>
+            </g>` : ''}
+          ${has('plant') ? `
+            <g>
+              <polygon points="198,134 222,134 218,154 202,154" fill="#d48155" stroke="#1e1b18" stroke-width="3"/>
+              <ellipse cx="210" cy="120" rx="18" ry="13" fill="#4ecdc4" stroke="#1e1b18" stroke-width="3"/>
+            </g>` : ''}
+          ${has('shelf') ? `
+            <g>
+              <polygon points="224,132 260,149 260,188 224,171" fill="#bc6c25" stroke="#1e1b18" stroke-width="3"/>
+              <polygon points="224,132 238,125 274,142 260,149" fill="#dda15e" stroke="#1e1b18" stroke-width="3"/>
+              <polygon points="260,149 274,142 274,181 260,188" fill="#99582a" stroke="#1e1b18" stroke-width="3"/>
+            </g>` : ''}
+          ${has('bed') ? `
+            <g>
+              <polygon points="88,162 126,144 126,174 88,192" fill="#a98467" stroke="#1e1b18" stroke-width="3"/>
+              <polygon points="88,184 126,166 176,190 138,208" fill="#fff" stroke="#1e1b18" stroke-width="3"/>
+              <polygon points="108,175 126,166 176,190 158,199" fill="#5dade2" stroke="#1e1b18" stroke-width="3"/>
+              <polygon points="88,184 138,208 138,224 88,200" fill="#d6ccc2" stroke="#1e1b18" stroke-width="3"/>
+              <polygon points="138,208 176,190 176,206 138,224" fill="#3a86ff" stroke="#1e1b18" stroke-width="3"/>
+              <ellipse cx="114" cy="182" rx="13" ry="7" fill="#fff3b0" stroke="#1e1b18" stroke-width="2.5"/>
+            </g>` : ''}
+          ${has('desk') ? `
+            <g>
+              <polygon points="274,174 334,202 308,215 248,187" fill="#d4a373" stroke="#1e1b18" stroke-width="3"/>
+              <line x1="254" y1="190" x2="254" y2="218" stroke="#1e1b18" stroke-width="4" stroke-linecap="round"/>
+              <line x1="308" y1="215" x2="308" y2="242" stroke="#1e1b18" stroke-width="4" stroke-linecap="round"/>
+              <polygon points="282,184 282,168 304,178 304,194" fill="#4cc9f0" stroke="#1e1b18" stroke-width="2.5"/>
+            </g>` : ''}
+          ${has('lamp') ? `
+            <g>
+              <ellipse cx="70" cy="202" rx="12" ry="6" fill="#495057" stroke="#1e1b18" stroke-width="2.5"/>
+              <line x1="70" y1="150" x2="70" y2="202" stroke="#1e1b18" stroke-width="4"/>
+              <polygon points="56,154 84,154 78,136 62,136" fill="#ffd166" stroke="#1e1b18" stroke-width="3"/>
+            </g>` : ''}
+          ${has('arcade') ? `
+            <g>
+              <polygon points="326,162 354,175 354,224 326,211" fill="#ff595e" stroke="#1e1b18" stroke-width="3"/>
+              <polygon points="354,175 368,168 368,217 354,224" fill="#c1121f" stroke="#1e1b18" stroke-width="3"/>
+              <polygon points="331,172 349,180 349,198 331,190" fill="#80ffdb" stroke="#1e1b18" stroke-width="2.5"/>
+            </g>` : ''}
+          ${has('coffee_maker') ? `
+            <g>
+              <polygon points="154,228 184,214 202,223 172,237" fill="#fefae0" stroke="#1e1b18" stroke-width="2.8"/>
+              <polygon points="154,228 172,237 172,256 154,247" fill="#e9c46a" stroke="#1e1b18" stroke-width="2.8"/>
+              <rect x="171" y="210" width="14" height="16" rx="3" fill="#2b2d42" stroke="#1e1b18" stroke-width="2.5"/>
+            </g>` : ''}
+          <g transform="translate(184, 152)">
+            <ellipse cx="26" cy="60" rx="16" ry="7" fill="rgba(30,27,24,0.18)"/>
+            <rect x="14" y="34" width="24" height="24" rx="10" fill="#ff7a59" stroke="#1e1b18" stroke-width="3"/>
+            <circle cx="26" cy="20" r="16" fill="#ffe0bd" stroke="#1e1b18" stroke-width="3"/>
+            <path d="M11 17 C12 2 40 2 41 17 C35 12 17 12 11 17 Z" fill="#2b2d42" stroke="#1e1b18" stroke-width="2.8"/>
+            <circle cx="20" cy="20" r="2.6" fill="#1e1b18"/>
+            <circle cx="32" cy="20" r="2.6" fill="#1e1b18"/>
+            <path d="M22 26 Q26 30 30 26" fill="none" stroke="#1e1b18" stroke-width="2.4" stroke-linecap="round"/>
+          </g>
+          ${has('cat') ? `
+            <g transform="translate(232, 212)">
+              <ellipse cx="18" cy="22" rx="15" ry="10" fill="#ff9f1c" stroke="#1e1b18" stroke-width="2.8"/>
+              <circle cx="10" cy="14" r="9" fill="#ff9f1c" stroke="#1e1b18" stroke-width="2.8"/>
+              <circle cx="7" cy="14" r="1.5" fill="#1e1b18"/>
+              <circle cx="13" cy="14" r="1.5" fill="#1e1b18"/>
+            </g>` : ''}
+        </svg>
+      `;
+    }
+
+    // ===================== MOVING JOB CANVAS ENGINE =====================
+    let engine = null;
+    let rafId = null;
+
+    function stopEngine() {
+      if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+      if (engine && engine.cleanup) engine.cleanup();
+      engine = null;
+    }
+
+    function startMovingJob(jobId) {
+      stopEngine();
+      activeJobId = jobId;
+      render();
+    }
+
+    function initCanvasGame(jobId) {
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const W = 360, H = 440;
+      const isExpandedCVS = jobId === 'convenience';
+      const worldW = isExpandedCVS ? 760 : W;
+      const worldH = isExpandedCVS ? 680 : H;
+
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = W * dpr;
+        canvas.height = H * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      resize();
+
+      const keys = {};
+      const joy = { active: false, sx: 0, sy: 0, cx: 0, cy: 0, dx: 0, dy: 0 };
+
+      function getCanvasPos(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: ((clientX - rect.left) / rect.width) * W,
+          y: ((clientY - rect.top) / rect.height) * H
+        };
+      }
+
+      const onDown = e => {
+        const pt = e.touches ? e.touches[0] : e;
+        const p = getCanvasPos(pt.clientX, pt.clientY);
+        joy.active = true;
+        joy.sx = p.x; joy.sy = p.y;
+        joy.cx = p.x; joy.cy = p.y;
+        joy.dx = 0; joy.dy = 0;
+        SFX.init();
+      };
+      const onMove = e => {
+        if (!joy.active) return;
+        const pt = e.touches ? e.touches[0] : e;
+        const p = getCanvasPos(pt.clientX, pt.clientY);
+        const vx = p.x - joy.sx;
+        const vy = p.y - joy.sy;
+        const dist = Math.hypot(vx, vy);
+        const maxR = 44;
+        if (dist > 4) {
+          const clamp = Math.min(dist, maxR);
+          joy.cx = joy.sx + (vx / dist) * clamp;
+          joy.cy = joy.sy + (vy / dist) * clamp;
+          joy.dx = (vx / dist) * (clamp / maxR);
+          joy.dy = (vy / dist) * (clamp / maxR);
+        } else {
+          joy.dx = 0; joy.dy = 0;
+        }
+      };
+      const onUp = () => { joy.active = false; joy.dx = 0; joy.dy = 0; };
+      const onKeyDown = e => { keys[e.key.toLowerCase()] = true; };
+      const onKeyUp = e => { keys[e.key.toLowerCase()] = false; };
+
+      canvas.addEventListener('pointerdown', onDown);
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('keydown', onKeyDown);
+      window.addEventListener('keyup', onKeyUp);
+
+      const g = {
+        jobId,
+        worldW,
+        worldH,
+        cam: { x: 0, y: 0 },
+        timeLeft: isExpandedCVS ? 60 : 45,
+        earned: 0,
+        rightCount: 0,
+        wrongCount: 0,
+        combo: 0,
+        tips: 0,
+        finished: false,
+        player: {
+          x: isExpandedCVS ? 380 : W / 2,
+          y: isExpandedCVS ? 330 : H / 2 + 20,
+          r: 18,
+          speed: isExpandedCVS ? 220 : 185,
+          holding: null,
+          bob: 0,
+          facing: 1,
+          cooldown: 0
+        },
+        stations: [],
+        customers: [],
+        parcels: [],
+        effects: [],
+        stampTimer: 0,
+        posSpawnTimer: 0,
+        atPos: false
+      };
+
+      // Setup Job World
+      if (jobId === 'barista') {
+        g.floorColor = '#f6e4c8';
+        g.stations = [
+          { id: 'ameri', x: 65, y: 365, w: 68, h: 52, emoji: '☕', label: '아메리카노', color: '#d4a373', item: { id: 'ameri', emoji: '☕', color: '#6f4e37' } },
+          { id: 'latte', x: 146, y: 365, w: 68, h: 52, emoji: '🥛', label: '카페라떼', color: '#faedcd', item: { id: 'latte', emoji: '🥛', color: '#e6ccb2' } },
+          { id: 'berry', x: 227, y: 365, w: 68, h: 52, emoji: '🍓', label: '딸기라떼', color: '#ffccd5', item: { id: 'berry', emoji: '🍓', color: '#ff5d8f' } },
+          { id: 'trash', x: 306, y: 365, w: 44, h: 52, emoji: '🗑️', label: '버리기', color: '#ced4da', isTrash: true }
+        ];
+        const menu = ['ameri', 'latte', 'berry'];
+        [75, 180, 285].forEach((cx, i) => {
+          g.customers.push({
+            x: cx, y: 82, want: menu[i % menu.length], mood: 'neutral', moodTimer: 0,
+            shirt: ['#ff7a59', '#4ecdc4', '#9b5de5'][i]
+          });
+        });
+      } else if (jobId === 'convenience') {
+        g.floorColor = '#eaf7e4';
+        // v5: 3-tier stock system + very slow depletion (22~28s per 1 stock)
+        g.stations = [
+          { id: 'stock', x: 120, y: 585, w: 112, h: 58, emoji: '📦', label: '창고 물건', color: '#d4a373', item: { id: 'box', emoji: '📦', color: '#bc6c25' } },
+          { id: 'shelf1', x: 185, y: 265, w: 116, h: 56, emoji: '🍙', label: '김밥 진열대', color: '#ffd166', isShelf: true, stock: 1, maxStock: 3, decayTimer: 22 },
+          { id: 'shelf2', x: 575, y: 265, w: 116, h: 56, emoji: '🍜', label: '라면 진열대', color: '#a0c4ff', isShelf: true, stock: 3, maxStock: 3, decayTimer: 25 },
+          { id: 'shelf3', x: 185, y: 435, w: 116, h: 56, emoji: '🥤', label: '음료 냉장고', color: '#9bf6ff', isShelf: true, stock: 3, maxStock: 3, decayTimer: 28 },
+          { id: 'shelf4', x: 575, y: 435, w: 116, h: 56, emoji: '🍪', label: '과자 진열대', color: '#ffc6ff', isShelf: true, stock: 2, maxStock: 3, decayTimer: 24 },
+          {
+            id: 'pos', x: 380, y: 92, w: 132, h: 56, emoji: '💳', label: '계산대', color: '#4ecdc4',
+            isPos: true, waiting: true, payType: 'card', shirt: '#ff7a59', mood: 'neutral'
+          }
+        ];
+        g.cam.x = Math.max(0, Math.min(worldW - W, g.player.x - W / 2));
+        g.cam.y = Math.max(0, Math.min(worldH - H, g.player.y - H / 2));
+      } else if (jobId === 'bakery') {
+        g.floorColor = '#fff1d6';
+        g.stations = [
+          { id: 'dough', x: 75, y: 365, w: 86, h: 52, emoji: '🥟', label: '반죽 테이블', color: '#faedcd', item: { id: 'dough', emoji: '🥟', color: '#f4e2d8' } },
+          { id: 'oven1', x: 185, y: 240, w: 72, h: 54, emoji: '🔥', label: '오븐 1', color: '#4a4e69', isOven: true, state: 'idle', prog: 0 },
+          { id: 'oven2', x: 285, y: 240, w: 72, h: 54, emoji: '🔥', label: '오븐 2', color: '#4a4e69', isOven: true, state: 'idle', prog: 0 },
+          { id: 'trash', x: 295, y: 365, w: 56, h: 52, emoji: '🗑️', label: '탄빵 폐기', color: '#ced4da', isTrash: true }
+        ];
+        [105, 255].forEach((cx, i) => {
+          g.customers.push({
+            x: cx, y: 82, want: 'golden', mood: 'neutral', moodTimer: 0,
+            shirt: ['#ff7a59', '#5dade2'][i]
+          });
+        });
+      } else if (jobId === 'delivery') {
+        g.floorColor = '#e6eef8';
+        g.stations = [
+          { id: 'seoul', x: 296, y: 100, w: 88, h: 66, emoji: '🔴', label: '서울 트럭', color: '#ff6b6b', isTruck: true, region: 'seoul' },
+          { id: 'busan', x: 296, y: 220, w: 88, h: 66, emoji: '🔵', label: '부산 트럭', color: '#4ea8de', isTruck: true, region: 'busan' },
+          { id: 'jeju', x: 296, y: 340, w: 88, h: 66, emoji: '🟢', label: '제주 트럭', color: '#2ec4b6', isTruck: true, region: 'jeju' }
+        ];
+        spawnParcel(g, 110);
+        spawnParcel(g, 220);
+        spawnParcel(g, 330);
+      }
+
+      // Convenience Store POS Payment Buttons
+      const payBar = document.getElementById('posPayBar');
+      const payTitle = document.getElementById('posPayTitle');
+      const btnCard = document.getElementById('btnPayCard');
+      const btnCash = document.getElementById('btnPayCash');
+
+      function handlePosPayment(chosen) {
+        if (g.finished || jobId !== 'convenience') return;
+        const pos = g.stations.find(s => s.isPos);
+        if (!pos || !pos.waiting) return;
+
+        if (chosen === pos.payType) {
+          pos.waiting = false;
+          g.posSpawnTimer = 5.5 + Math.random() * 2.0;
+          if (chosen === 'card') SFX.beep();
+          else SFX.cash();
+          triggerFeedback(true, 950, pos.x, pos.y, chosen === 'card' ? '카드 결제! +₩950' : '현금 결제! +₩950');
+          if (payBar) payBar.classList.remove('show');
+        } else {
+          pos.mood = 'wrong';
+          triggerFeedback(false, 0, pos.x, pos.y, pos.payType === 'card' ? '카드로 해주세요!' : '현금으로 해주세요!');
+        }
+      }
+
+      if (btnCard) btnCard.onclick = () => handlePosPayment('card');
+      if (btnCash) btnCash.onclick = () => handlePosPayment('cash');
+
+      function spawnParcel(game, yPos) {
+        const regions = [
+          { id: 'seoul', emoji: '🔴', label: '서울', color: '#ff6b6b' },
+          { id: 'busan', emoji: '🔵', label: '부산', color: '#4ea8de' },
+          { id: 'jeju', emoji: '🟢', label: '제주', color: '#2ec4b6' }
+        ];
+        const r = regions[Math.floor(Math.random() * regions.length)];
+        game.parcels.push({ x: 56, y: yPos, region: r.id, emoji: r.emoji, label: r.label, color: r.color });
+      }
+
+      function triggerFeedback(isRight, pay, fxX, fxY, text) {
+        if (isRight) {
+          g.rightCount++;
+          g.combo++;
+          const tip = g.combo >= 3 ? 200 : 0;
+          g.earned += pay;
+          g.tips += tip;
+          SFX.right();
+        } else {
+          g.wrongCount++;
+          g.combo = 0;
+          SFX.wrong();
+        }
+        g.effects.push({ x: fxX, y: fxY, text: text || (isRight ? `+₩${pay}` : 'WRONG!'), color: isRight ? '#2ec4b6' : '#ff4d4f', life: 0.9 });
+
+        const overlay = document.getElementById('stampOverlay');
+        const badge = document.getElementById('stampBadge');
+        if (overlay && badge) {
+          badge.className = 'stamp-badge ' + (isRight ? 'right' : 'wrong');
+          badge.textContent = isRight ? 'RIGHT! ✓' : 'WRONG! ✗';
+          overlay.classList.add('show');
+          g.stampTimer = 0.55;
+        }
+        updateWorkTopbar();
+      }
+
+      function updateWorkTopbar() {
+        const tEl = document.getElementById('workTime');
+        const cEl = document.getElementById('workCombo');
+        const eEl = document.getElementById('workEarned');
+        if (tEl) tEl.textContent = Math.max(0, Math.ceil(g.timeLeft));
+        if (cEl) cEl.textContent = g.combo;
+        if (eEl) eEl.textContent = (g.earned + g.tips).toLocaleString();
+      }
+
+      let last = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.05, (now - last) / 1000);
+        last = now;
+        update(dt);
+        draw();
+        if (!g.finished) rafId = requestAnimationFrame(loop);
+      }
+
+      function update(dt) {
+        g.timeLeft -= dt;
+        if (g.timeLeft <= 0) {
+          g.timeLeft = 0;
+          g.finished = true;
+          updateWorkTopbar();
+          if (payBar) payBar.classList.remove('show');
+          finishMovingShift(g);
+          return;
+        }
+        updateWorkTopbar();
+
+        if (g.stampTimer > 0) {
+          g.stampTimer -= dt;
+          if (g.stampTimer <= 0) {
+            const overlay = document.getElementById('stampOverlay');
+            if (overlay) overlay.classList.remove('show');
+          }
+        }
+
+        // Player Movement
+        let mx = 0, my = 0;
+        if (keys['arrowleft'] || keys['a']) mx -= 1;
+        if (keys['arrowright'] || keys['d']) mx += 1;
+        if (keys['arrowup'] || keys['w']) my -= 1;
+        if (keys['arrowdown'] || keys['s']) my += 1;
+        if (mx !== 0 || my !== 0) {
+          const len = Math.hypot(mx, my);
+          mx /= len; my /= len;
+        } else if (joy.active) {
+          mx = joy.dx; my = joy.dy;
+        }
+
+        const p = g.player;
+        if (Math.hypot(mx, my) > 0.08) {
+          p.x += mx * p.speed * dt;
+          p.y += my * p.speed * dt;
+          p.bob += dt * 16;
+          if (Math.abs(mx) > 0.1) p.facing = mx > 0 ? 1 : -1;
+        } else {
+          p.bob = 0;
+        }
+
+        p.x = Math.max(28, Math.min(worldW - 28, p.x));
+        p.y = Math.max(116, Math.min(worldH - 28, p.y));
+        if (p.cooldown > 0) p.cooldown -= dt;
+
+        // Smooth Follow Camera for Expanded Convenience Store
+        if (isExpandedCVS) {
+          const targetX = Math.max(0, Math.min(worldW - W, p.x - W / 2));
+          const targetY = Math.max(0, Math.min(worldH - H, p.y - H / 2));
+          g.cam.x += (targetX - g.cam.x) * Math.min(1, dt * 8);
+          g.cam.y += (targetY - g.cam.y) * Math.min(1, dt * 8);
+        }
+
+        // Effects
+        g.effects.forEach(ef => { ef.y -= 28 * dt; ef.life -= dt; });
+        g.effects = g.effects.filter(ef => ef.life > 0);
+
+        g.customers.forEach(c => {
+          if (c.moodTimer > 0) {
+            c.moodTimer -= dt;
+            if (c.moodTimer <= 0) c.mood = 'neutral';
+          }
+        });
+
+        // Job-specific logic
+        if (jobId === 'barista') {
+          g.stations.forEach(st => {
+            if (Math.hypot(p.x - st.x, p.y - st.y) < 42 && p.cooldown <= 0) {
+              if (st.isTrash && p.holding) {
+                p.holding = null; p.cooldown = 0.35; SFX.pop();
+              } else if (!st.isTrash && !p.holding) {
+                p.holding = { ...st.item }; p.cooldown = 0.35; SFX.pop();
+              }
+            }
+          });
+          g.customers.forEach(c => {
+            if (p.holding && Math.hypot(p.x - c.x, p.y - (c.y + 38)) < 44 && p.cooldown <= 0) {
+              const ok = p.holding.id === c.want;
+              p.holding = null; p.cooldown = 0.45;
+              c.mood = ok ? 'happy' : 'wrong'; c.moodTimer = 0.9;
+              triggerFeedback(ok, 900, c.x, c.y);
+              if (ok) {
+                const menu = ['ameri', 'latte', 'berry'];
+                c.want = menu[Math.floor(Math.random() * menu.length)];
+              }
+            }
+          });
+        } else if (jobId === 'convenience') {
+          const pos = g.stations.find(s => s.isPos);
+          if (pos && !pos.waiting) {
+            g.posSpawnTimer -= dt;
+            if (g.posSpawnTimer <= 0) {
+              pos.waiting = true;
+              pos.mood = 'neutral';
+              pos.payType = Math.random() < 0.5 ? 'card' : 'cash';
+              pos.shirt = ['#ff7a59', '#4ecdc4', '#9b5de5', '#ffd166'][Math.floor(Math.random() * 4)];
+              SFX.pop();
+            }
+          }
+
+          // v5: Very slow stock decrease (1 unit every 22~28s)
+          g.stations.forEach(st => {
+            if (st.isShelf && st.stock > 0) {
+              st.decayTimer -= dt;
+              if (st.decayTimer <= 0) {
+                st.stock--;
+                st.decayTimer = 22 + Math.random() * 6;
+              }
+            }
+          });
+
+          let nearPos = false;
+          g.stations.forEach(st => {
+            const dist = Math.hypot(p.x - st.x, p.y - st.y);
+            if (st.isPos && dist < 66 && st.waiting) {
+              nearPos = true;
+            }
+            if (dist < 52 && p.cooldown <= 0) {
+              if (st.item && !p.holding) {
+                p.holding = { ...st.item };
+                p.cooldown = 0.35;
+                SFX.pop();
+              } else if (st.isShelf && st.stock < st.maxStock && p.holding && p.holding.id === 'box') {
+                st.stock = st.maxStock; // Refill completely to 3/3!
+                st.decayTimer = 24 + Math.random() * 6;
+                p.holding = null;
+                p.cooldown = 0.4;
+                triggerFeedback(true, 900, st.x, st.y - 20, '가득 진열! +₩900');
+              }
+            }
+          });
+
+          if (payBar && pos) {
+            if (nearPos && pos.waiting) {
+              if (!g.atPos) {
+                g.atPos = true;
+                payTitle.textContent = pos.payType === 'card'
+                  ? '손님: "💳 카드로 결제할게요!"'
+                  : '손님: "💵 현금으로 결제할게요!"';
+                payBar.classList.add('show');
+              }
+            } else if (g.atPos) {
+              g.atPos = false;
+              payBar.classList.remove('show');
+            }
+          }
+        } else if (jobId === 'bakery') {
+          g.stations.forEach(st => {
+            if (st.isOven && st.state !== 'idle') {
+              st.prog += dt * 0.24;
+              if (st.prog >= 0.7 && st.prog < 1.15) st.state = 'ready';
+              else if (st.prog >= 1.15) st.state = 'burnt';
+            }
+            if (Math.hypot(p.x - st.x, p.y - st.y) < 44 && p.cooldown <= 0) {
+              if (st.item && !p.holding) {
+                p.holding = { ...st.item }; p.cooldown = 0.35; SFX.pop();
+              } else if (st.isTrash && p.holding) {
+                p.holding = null; p.cooldown = 0.35; SFX.pop();
+              } else if (st.isOven) {
+                if (st.state === 'idle' && p.holding && p.holding.id === 'dough') {
+                  p.holding = null; st.state = 'baking'; st.prog = 0; p.cooldown = 0.4; SFX.pop();
+                } else if ((st.state === 'ready' || st.state === 'burnt') && !p.holding) {
+                  p.holding = st.state === 'ready'
+                    ? { id: 'golden', emoji: '🥐', color: '#f4a261' }
+                    : { id: 'burnt', emoji: '🪨', color: '#333' };
+                  st.state = 'idle'; st.prog = 0; p.cooldown = 0.4; SFX.pop();
+                }
+              }
+            }
+          });
+          g.customers.forEach(c => {
+            if (p.holding && Math.hypot(p.x - c.x, p.y - (c.y + 38)) < 44 && p.cooldown <= 0) {
+              const ok = p.holding.id === 'golden';
+              p.holding = null; p.cooldown = 0.45;
+              c.mood = ok ? 'happy' : 'wrong'; c.moodTimer = 0.9;
+              triggerFeedback(ok, 1100, c.x, c.y, ok ? '황금빵! +₩1,100' : '탄 빵은 안 돼요!');
+            }
+          });
+        } else if (jobId === 'delivery') {
+          if (!p.holding && p.cooldown <= 0) {
+            for (let i = 0; i < g.parcels.length; i++) {
+              const pr = g.parcels[i];
+              if (Math.hypot(p.x - pr.x, p.y - pr.y) < 36) {
+                p.holding = { id: pr.region, emoji: pr.emoji, label: pr.label, color: pr.color };
+                const ySlot = pr.y;
+                g.parcels.splice(i, 1);
+                p.cooldown = 0.3;
+                SFX.pop();
+                setTimeout(() => { if (!g.finished) spawnParcel(g, ySlot); }, 1100);
+                break;
+              }
+            }
+          }
+          g.stations.forEach(st => {
+            if (st.isTruck && p.holding && Math.hypot(p.x - st.x, p.y - st.y) < 48 && p.cooldown <= 0) {
+              const ok = p.holding.id === st.region;
+              p.holding = null; p.cooldown = 0.35;
+              triggerFeedback(ok, 800, st.x - 10, st.y - 20, ok ? '상차 완료! +₩800' : '다른 지역 트럭!');
+            }
+          });
+        }
+      }
+
+      // ===================== CARTOON CANVAS RENDERER =====================
+      function drawRoundRect(x, y, w, h, r, fill, stroke = '#1e1b18', lw = 3) {
+        ctx.beginPath();
+        ctx.roundRect(x - w / 2, y - h / 2, w, h, r);
+        ctx.fillStyle = fill;
+        ctx.fill();
+        ctx.lineWidth = lw;
+        ctx.strokeStyle = stroke;
+        ctx.stroke();
+      }
+
+      function drawCartoonChar(x, y, shirt, mood = 'neutral', bob = 0, holding = null) {
+        const by = y + Math.sin(bob) * 3;
+        ctx.beginPath();
+        ctx.ellipse(x, y + 18, 16, 7, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(30,27,24,0.18)';
+        ctx.fill();
+
+        drawRoundRect(x, by + 8, 26, 22, 9, shirt);
+        ctx.beginPath();
+        ctx.arc(x, by - 9, 15, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffe0bd';
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#1e1b18';
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(x, by - 12, 15, Math.PI, Math.PI * 2);
+        ctx.fillStyle = '#2b2d42';
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#1e1b18';
+        if (mood === 'happy') {
+          ctx.lineWidth = 2.4;
+          ctx.beginPath(); ctx.arc(x - 5, by - 8, 3, Math.PI, 0); ctx.stroke();
+          ctx.beginPath(); ctx.arc(x + 5, by - 8, 3, Math.PI, 0); ctx.stroke();
+        } else if (mood === 'wrong') {
+          ctx.beginPath(); ctx.arc(x - 5, by - 9, 3.5, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.arc(x + 5, by - 9, 3.5, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#1e1b18';
+          ctx.beginPath(); ctx.arc(x - 5, by - 9, 1.3, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(x + 5, by - 9, 1.3, 0, Math.PI * 2); ctx.fill();
+        } else {
+          ctx.beginPath(); ctx.arc(x - 5, by - 9, 2.3, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(x + 5, by - 9, 2.3, 0, Math.PI * 2); ctx.fill();
+        }
+
+        if (holding) {
+          drawRoundRect(x, by - 38, 34, 28, 10, '#fff');
+          ctx.font = '18px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(holding.emoji, x, by - 37);
+        }
+      }
+
+      function drawMinimap() {
+        const mw = 84, mh = 75;
+        const mx = W - mw - 10, my = 10;
+        ctx.fillStyle = 'rgba(255, 253, 248, 0.88)';
+        ctx.strokeStyle = '#1e1b18';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(mx, my, mw, mh, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        const sx = mw / worldW, sy = mh / worldH;
+        g.stations.forEach(st => {
+          ctx.beginPath();
+          ctx.arc(mx + st.x * sx, my + st.y * sy, 3.5, 0, Math.PI * 2);
+          if (st.isPos) ctx.fillStyle = st.waiting ? '#ff4d4f' : '#2ec4b6';
+          else if (st.isShelf) ctx.fillStyle = st.stock === 0 ? '#ff4d4f' : st.stock < st.maxStock ? '#ff9f1c' : '#95d5b2';
+          else ctx.fillStyle = '#bc6c25';
+          ctx.fill();
+        });
+
+        ctx.beginPath();
+        ctx.arc(mx + g.player.x * sx, my + g.player.y * sy, 4, 0, Math.PI * 2);
+        ctx.fillStyle = '#1e1b18';
+        ctx.fill();
+      }
+
+      function draw() {
+        ctx.save();
+        ctx.translate(-g.cam.x, -g.cam.y);
+
+        ctx.fillStyle = g.floorColor || '#fff6e5';
+        ctx.fillRect(0, 0, worldW, worldH);
+
+        ctx.strokeStyle = 'rgba(30,27,24,0.06)';
+        ctx.lineWidth = 1.5;
+        for (let x = 0; x <= worldW; x += 38) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, worldH); ctx.stroke(); }
+        for (let y = 0; y <= worldH; y += 38) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(worldW, y); ctx.stroke(); }
+
+        if (isExpandedCVS) {
+          ctx.fillStyle = 'rgba(78, 205, 196, 0.14)';
+          ctx.fillRect(320, 120, 120, 520);
+          ctx.fillStyle = 'rgba(212, 163, 115, 0.25)';
+          ctx.fillRect(30, 525, 190, 125);
+          ctx.fillStyle = 'rgba(30,27,24,0.35)';
+          ctx.font = 'bold 12px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('📦 물류 창고 구역', 125, 545);
+          drawRoundRect(635, 585, 96, 54, 14, '#fff3d6', '#1e1b18', 2.5);
+          ctx.fillStyle = '#1e1b18';
+          ctx.font = 'bold 13px sans-serif';
+          ctx.fillText('🪑 휴게 테이블', 635, 586);
+        }
+
+        if (jobId !== 'delivery') {
+          ctx.fillStyle = '#d4a373';
+          ctx.fillRect(0, 100, worldW, 16);
+          ctx.strokeStyle = '#1e1b18';
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(0, 100); ctx.lineTo(worldW, 100); ctx.moveTo(0, 116); ctx.lineTo(worldW, 116); ctx.stroke();
+        } else {
+          ctx.fillStyle = '#495057';
+          ctx.fillRect(14, 50, 84, 340);
+          ctx.strokeStyle = '#1e1b18';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(14, 50, 84, 340);
+        }
+
+        g.customers.forEach(c => {
+          drawCartoonChar(c.x, c.y - 16, c.shirt, c.mood);
+          const wantEmoji = c.want === 'ameri' ? '☕' : c.want === 'latte' ? '🥛' : c.want === 'berry' ? '🍓' : '🥐';
+          drawRoundRect(c.x + 28, c.y - 38, 36, 30, 10, '#fff');
+          ctx.font = '18px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(wantEmoji, c.x + 28, c.y - 37);
+        });
+
+        g.stations.forEach(st => {
+          let fill = st.color;
+          let icon = st.emoji;
+          if (st.isShelf) {
+            if (st.stock === 0) { fill = '#ffccd5'; icon = '❗비었음'; }
+            else if (st.stock < st.maxStock) { fill = '#fff3b0'; icon = `${st.emoji} ${st.stock}/${st.maxStock}`; }
+            else { fill = '#d8f3dc'; icon = `${st.emoji} 가득`; }
+          } else if (st.isOven) {
+            if (st.state === 'baking') { fill = '#f4a261'; icon = '🔥굽는중'; }
+            else if (st.state === 'ready') { fill = '#2ec4b6'; icon = '🥐완성!'; }
+            else if (st.state === 'burnt') { fill = '#ff4d4f'; icon = '🪨탔다!'; }
+          }
+          drawRoundRect(st.x, st.y, st.w, st.h, 12, fill);
+
+          ctx.fillStyle = '#1e1b18';
+          ctx.font = 'bold 15px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(icon, st.x, st.y - 7);
+          ctx.font = 'bold 11px sans-serif';
+          ctx.fillText(st.label, st.x, st.y + 14);
+
+          if (st.isPos && st.waiting) {
+            drawCartoonChar(st.x, st.y - 42, st.shirt, st.mood);
+            const isCard = st.payType === 'card';
+            drawRoundRect(st.x + 46, st.y - 54, 62, 26, 9, isCard ? '#a0c4ff' : '#caffbf');
+            ctx.fillStyle = '#1e1b18';
+            ctx.font = 'bold 12px sans-serif';
+            ctx.fillText(isCard ? '💳 카드!' : '💵 현금!', st.x + 46, st.y - 53);
+          }
+
+          if (st.isOven && st.state !== 'idle') {
+            const bw = st.w - 12;
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(st.x - bw / 2, st.y - st.h / 2 - 12, bw, 8);
+            ctx.fillStyle = st.state === 'ready' ? '#2ec4b6' : st.state === 'burnt' ? '#ff4d4f' : '#ffd166';
+            ctx.fillRect(st.x - bw / 2, st.y - st.h / 2 - 12, bw * Math.min(1, st.prog), 8);
+            ctx.strokeStyle = '#1e1b18';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(st.x - bw / 2, st.y - st.h / 2 - 12, bw, 8);
+          }
+        });
+
+        g.parcels.forEach(pr => {
+          drawRoundRect(pr.x, pr.y, 50, 44, 10, '#d4a373');
+          ctx.font = '18px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(pr.emoji, pr.x, pr.y - 5);
+          ctx.fillStyle = '#1e1b18';
+          ctx.font = 'bold 11px sans-serif';
+          ctx.fillText(pr.label, pr.x, pr.y + 12);
+        });
+
+        drawCartoonChar(g.player.x, g.player.y, '#ff7a59', 'neutral', g.player.bob, g.player.holding);
+
+        g.effects.forEach(ef => {
+          ctx.globalAlpha = Math.max(0, ef.life);
+          ctx.font = '900 16px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.strokeStyle = '#1e1b18';
+          ctx.lineWidth = 4;
+          ctx.strokeText(ef.text, ef.x, ef.y);
+          ctx.fillStyle = ef.color;
+          ctx.fillText(ef.text, ef.x, ef.y);
+          ctx.globalAlpha = 1;
+        });
+
+        ctx.restore();
+
+        if (isExpandedCVS) drawMinimap();
+
+        if (joy.active) {
+          ctx.beginPath();
+          ctx.arc(joy.sx, joy.sy, 42, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255,255,255,0.35)';
+          ctx.fill();
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = 'rgba(30,27,24,0.45)';
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(joy.cx, joy.cy, 18, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255,122,89,0.85)';
+          ctx.fill();
+          ctx.strokeStyle = '#1e1b18';
+          ctx.stroke();
+        }
+      }
+
+      engine = {
+        cleanup() {
+          canvas.removeEventListener('pointerdown', onDown);
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('keydown', onKeyDown);
+          window.removeEventListener('keyup', onKeyUp);
+        }
+      };
+
+      rafId = requestAnimationFrame(loop);
+    }
+
+    function finishMovingShift(g) {
+      stopEngine();
+      const jobMeta = JOBS.find(j => j.id === g.jobId);
+      const total = g.earned + g.tips;
+      state.money += total;
+      state.shiftsDone += 1;
+      state.jobStats[g.jobId] = (state.jobStats[g.jobId] || 0) + 1;
+      saveState();
+      SFX.coin();
+
+      const modal = document.getElementById('resultModal');
+      const body = document.getElementById('resultModalBody');
+      body.innerHTML = `
+        <div style="font-size:44px;margin-bottom:4px;">${jobMeta.emoji}</div>
+        <h2 style="margin:0 0 6px;font-size:22px;font-weight:900;">${jobMeta.name} 퇴근 완료!</h2>
+        <p style="margin:0 0 14px;font-size:13px;font-weight:700;color:#6c6255;">열심히 뛰어다녔어요! 급여가 입금되었습니다.</p>
+        <div style="background:var(--cream);border:2.5px solid var(--ink);border-radius:14px;padding:12px;margin-bottom:16px;">
+          <div class="receipt-row"><span>성공 / 실수</span><span>${g.rightCount}성공 ${g.wrongCount}실수</span></div>
+          <div class="receipt-row"><span>기본 급여</span><span>₩${g.earned.toLocaleString()}</span></div>
+          <div class="receipt-row"><span>콤보 보너스</span><span>+₩${g.tips.toLocaleString()}</span></div>
+          <div class="receipt-row total"><span>총 수령액</span><span>₩${total.toLocaleString()}</span></div>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn ghost full" id="modalRoomBtn">🏠 내 방 가기</button>
+          <button class="btn primary full" id="modalRetryBtn">🔁 한 번 더</button>
+        </div>
+      `;
+      modal.classList.add('show');
+
+      document.getElementById('modalRoomBtn').onclick = () => {
+        SFX.pop();
+        modal.classList.remove('show');
+        activeJobId = null;
+        currentTab = 'room';
+        render();
+      };
+      document.getElementById('modalRetryBtn').onclick = () => {
+        SFX.pop();
+        modal.classList.remove('show');
+        startMovingJob(g.jobId);
+      };
+    }
+
+    // ===================== VIEWS =====================
+    function render() {
+      const main = document.getElementById('mainView');
+      const nav = document.getElementById('bottomNav');
+      updateHud();
+
+      if (activeJobId) {
+        nav.style.display = 'none';
+        main.className = 'main work-mode';
+        const jobMeta = JOBS.find(j => j.id === activeJobId);
+        main.innerHTML = `
+          <div class="work-topbar">
+            <button class="btn ghost" id="quitWorkBtn" style="padding:5px 10px;font-size:13px;">← 나가기</button>
+            <div class="pill">⏱️ <span id="workTime">${activeJobId === 'convenience' ? 60 : 45}</span>초</div>
+            <div class="pill" style="background:var(--yellow);">🔥 <span id="workCombo">0</span></div>
+            <div class="pill">₩<span id="workEarned">0</span></div>
+          </div>
+          <div class="canvas-wrap">
+            <div class="stamp-overlay" id="stampOverlay">
+              <div class="stamp-badge right" id="stampBadge">RIGHT! ✓</div>
+            </div>
+            <canvas id="gameCanvas"></canvas>
+            <div class="pos-pay-bar" id="posPayBar">
+              <div class="pos-pay-title" id="posPayTitle">결제 수단을 선택하세요!</div>
+              <div class="pos-pay-btns">
+                <button class="btn blue" id="btnPayCard">💳 카드 결제</button>
+                <button class="btn green" id="btnPayCash">💵 현금 결제</button>
+              </div>
+            </div>
+          </div>
+          <div class="work-hint">${jobMeta.hint}</div>
+        `;
+        document.getElementById('quitWorkBtn').onclick = () => {
+          stopEngine();
+          SFX.pop();
+          activeJobId = null;
+          render();
+        };
+        initCanvasGame(activeJobId);
+        return;
+      }
+
+      stopEngine();
+      nav.style.display = 'grid';
+      main.className = 'main';
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === currentTab);
+      });
+
+      if (currentTab === 'room') renderRoomView(main);
+      else if (currentTab === 'jobs') renderJobsView(main);
+      else if (currentTab === 'shop') renderShopView(main);
+    }
+
+    function renderRoomView(container) {
+      const cozy = getCozyScore();
+      const maxCozy = FURNITURE_CATALOG.reduce((s, f) => s + f.cozy, 0);
+      const pct = Math.min(100, Math.round((cozy / maxCozy) * 100));
+      const ownedItems = FURNITURE_CATALOG.filter(f => state.owned.includes(f.id));
+
+      container.innerHTML = `
+        <div class="room-hud-row">
+          <div class="cozy-bar-wrap">
+            <div class="cozy-label">
+              <span>${getRoomTitle(cozy)}</span>
+              <span>아늑함 ${cozy} / ${maxCozy}</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" style="width:${pct}%"></div>
+            </div>
+          </div>
+          <button class="btn primary" id="goWorkQuickBtn">🏃 알바가기</button>
+        </div>
+        <div class="room-stage">${renderIsometricRoomSVG()}</div>
+        <div class="card">
+          <div class="section-title">
+            <span>📦 보유 가구 배치 (${state.placed.length}/${ownedItems.length})</span>
+            <span style="font-size:12px;color:#6c6255;">탭해서 배치/회수</span>
+          </div>
+          <div class="owned-chips">
+            ${ownedItems.map(item => {
+              const isPlaced = state.placed.includes(item.id);
+              return `
+                <button class="chip ${isPlaced ? 'placed' : ''}" data-toggle-furniture="${item.id}">
+                  <span>${item.emoji}</span>
+                  <span>${item.name}</span>
+                  <span>${isPlaced ? '✓' : '+'}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+
+      document.getElementById('goWorkQuickBtn').onclick = () => {
+        SFX.pop(); currentTab = 'jobs'; render();
+      };
+      container.querySelectorAll('[data-toggle-furniture]').forEach(btn => {
+        btn.onclick = () => {
+          const id = btn.dataset.toggleFurniture;
+          SFX.pop();
+          if (state.placed.includes(id)) state.placed = state.placed.filter(x => x !== id);
+          else state.placed.push(id);
+          saveState();
+          render();
+        };
+      });
+    }
+
+    function renderJobsView(container) {
+      container.innerHTML = `
+        <div class="section-title">
+          <span>🏃 움직이는 동네 알바!</span>
+          <span style="font-size:12px;color:#6c6255;">직업별 타임어택</span>
+        </div>
+        <div class="job-grid">
+          ${JOBS.map(j => `
+            <div class="job-card" data-start-job="${j.id}">
+              <div class="job-icon" style="background:${j.color}">${j.emoji}</div>
+              <div class="job-name">${j.name}</div>
+              <div style="font-size:11px;font-weight:800;color:#ff7a59;">${j.place} · 완료 ${state.jobStats[j.id] || 0}회</div>
+              <div class="job-desc">${j.desc}</div>
+              <div class="job-pay">${j.payText}</div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+      container.querySelectorAll('[data-start-job]').forEach(card => {
+        card.onclick = () => { SFX.pop(); startMovingJob(card.dataset.startJob); };
+      });
+    }
+
+    function renderShopView(container) {
+      container.innerHTML = `
+        <div class="section-title">
+          <span>🛋️ 동네 가구 상점</span>
+          <span style="font-size:12px;color:#6c6255;">내 방을 꾸며요</span>
+        </div>
+        <div class="shop-grid">
+          ${FURNITURE_CATALOG.map(item => {
+            const owned = state.owned.includes(item.id);
+            const canBuy = state.money >= item.price;
+            return `
+              <div class="shop-item">
+                <div class="shop-emoji">${item.emoji}</div>
+                <div class="shop-name">${item.name}</div>
+                <div class="shop-meta">아늑함 +${item.cozy} · ${item.desc}</div>
+                ${owned
+                  ? `<button class="btn ghost full" disabled style="padding:7px;font-size:13px;">보유 중 ✓</button>`
+                  : `<button class="btn ${canBuy ? 'green' : 'ghost'} full" data-buy="${item.id}" ${canBuy ? '' : 'disabled'} style="padding:7px;font-size:13px;">₩${item.price.toLocaleString()} 구매</button>`
+                }
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+      container.querySelectorAll('[data-buy]').forEach(btn => {
+        btn.onclick = () => {
+          const item = FURNITURE_CATALOG.find(f => f.id === btn.dataset.buy);
+          if (!item || state.money < item.price) return;
+          state.money -= item.price;
+          state.owned.push(item.id);
+          state.placed.push(item.id);
+          SFX.coin();
+          saveState();
+          showToast(`${item.emoji} ${item.name} 구매 & 방에 자동 배치!`);
+          render();
+        };
+      });
+    }
+
+    // ===================== GLOBAL CONTROLS =====================
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.onclick = () => { SFX.pop(); currentTab = btn.dataset.tab; render(); };
+    });
+    document.getElementById('soundBtn').onclick = () => {
+      SFX.enabled = !SFX.enabled;
+      document.getElementById('soundBtn').textContent = SFX.enabled ? '🔊' : '🔇';
+      if (SFX.enabled) SFX.pop();
+    };
+
+    render();
+  </script>
+</body>
+</html>

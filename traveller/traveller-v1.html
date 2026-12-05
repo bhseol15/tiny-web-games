@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TRAVELLER v1 - 리얼 여행 시뮬레이션</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap');
+    body {
+      font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #e2e8f0;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .app-shell {
+      max-width: 430px;
+      min-height: 100dvh;
+      margin: 0 auto;
+      background-color: #f8fafc;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.15);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow-x: hidden;
+    }
+    .ticket-notch::before,
+    .ticket-notch::after {
+      content: '';
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      background-color: #f8fafc;
+      border-radius: 50%;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+    .ticket-notch::before { left: -9px; }
+    .ticket-notch::after { right: -9px; }
+
+    .fade-in {
+      animation: fadeIn 0.25s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    /* Hide scrollbar for clean mobile look */
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 99px; }
+  </style>
+</head>
+<body class="text-slate-800">
+  <div id="app" class="app-shell"></div>
+
+  <script>
+    // ==========================================
+    // 1. 게임 데이터 (도시, 활동, 숙소, 돌발 이벤트)
+    // ==========================================
+    const INITIAL_MONEY = 2500000; // 초기 자금 250만원
+    const TIME_SLOTS = ['오전', '오후', '저녁'];
+
+    const CITIES = {
+      jeju: {
+        id: 'jeju',
+        name: '제주도',
+        country: '대한민국',
+        code: 'CJU',
+        flag: '🇰🇷',
+        flightCost: 140000,
+        priceLevel: '낮음',
+        gradient: 'from-sky-500 to-teal-400',
+        desc: '에메랄드빛 바다와 오름, 여유로운 힐링 섬 여행',
+        activities: [
+          { id: 'sight', type: '관광', title: '성산일출봉 & 섭지코지', cost: 25000, stamina: -22, satisfaction: 18, icon: '🌋', souvenir: '돌하르방 키링' },
+          { id: 'food', type: '맛집', title: '흑돼지 구이 & 갈치조림', cost: 45000, stamina: +12, satisfaction: 16, icon: '🍖', souvenir: null },
+          { id: 'exp', type: '체험', title: '우도 스쿠터 & 투명카약', cost: 65000, stamina: -28, satisfaction: 26, icon: '🛶', souvenir: '우도 땅콩초콜릿' },
+          { id: 'rest', type: '휴식', title: '애월 오션뷰 카페', cost: 18000, stamina: +28, satisfaction: 9, icon: '☕', souvenir: null }
+        ]
+      },
+      tokyo: {
+        id: 'tokyo',
+        name: '도쿄',
+        country: '일본',
+        code: 'TYO',
+        flag: '🇯🇵',
+        flightCost: 380000,
+        priceLevel: '보통',
+        gradient: 'from-rose-500 to-orange-400',
+        desc: '화려한 네온사인과 아기자기한 골목이 공존하는 미식 도시',
+        activities: [
+          { id: 'sight', type: '관광', title: '시부야 스카이 & 아사쿠사', cost: 45000, stamina: -24, satisfaction: 22, icon: '🗼', souvenir: '아사쿠사 오마모리' },
+          { id: 'food', type: '맛집', title: '츠키지 스시 & 이치란 라멘', cost: 55000, stamina: +12, satisfaction: 20, icon: '🍣', souvenir: null },
+          { id: 'exp', type: '체험', title: '아키하바라 & 팀랩 전시', cost: 85000, stamina: -26, satisfaction: 29, icon: '✨', souvenir: '한정판 피규어' },
+          { id: 'rest', type: '휴식', title: '나카메구로 감성 킷사텐', cost: 22000, stamina: +28, satisfaction: 11, icon: '🍵', souvenir: null }
+        ]
+      },
+      bangkok: {
+        id: 'bangkok',
+        name: '방콕',
+        country: '태국',
+        code: 'BKK',
+        flag: '🇹🇭',
+        flightCost: 520000,
+        priceLevel: '낮음',
+        gradient: 'from-amber-500 to-yellow-500',
+        desc: '황금빛 사원과 활기찬 야시장, 가성비 최고의 동남아 허브',
+        activities: [
+          { id: 'sight', type: '관광', title: '왓 아룬 & 왕궁 투어', cost: 30000, stamina: -26, satisfaction: 21, icon: '🛕', souvenir: '코끼리 파우치' },
+          { id: 'food', type: '맛집', title: '팟타이 & 똠얌꿍 야시장', cost: 25000, stamina: +14, satisfaction: 19, icon: '🍜', souvenir: null },
+          { id: 'exp', type: '체험', title: '차오프라야 디너 크루즈', cost: 70000, stamina: -18, satisfaction: 28, icon: '🛳️', souvenir: '야시장 엽서 세트' },
+          { id: 'rest', type: '휴식', title: '전통 타이 마사지 90분', cost: 32000, stamina: +38, satisfaction: 15, icon: '💆', souvenir: null }
+        ]
+      },
+      paris: {
+        id: 'paris',
+        name: '파리',
+        country: '프랑스',
+        code: 'PAR',
+        flag: '🇫🇷',
+        flightCost: 1150000,
+        priceLevel: '높음',
+        gradient: 'from-indigo-600 to-purple-500',
+        desc: '예술과 낭만의 도시, 에펠탑과 센강이 흐르는 유럽의 심장',
+        activities: [
+          { id: 'sight', type: '관광', title: '루브르 박물관 & 에펠탑', cost: 75000, stamina: -28, satisfaction: 30, icon: '🎨', souvenir: '미니 에펠탑 모형' },
+          { id: 'food', type: '맛집', title: '몽마르트르 비스트로 코스', cost: 95000, stamina: +14, satisfaction: 25, icon: '🥐', souvenir: null },
+          { id: 'exp', type: '체험', title: '센강 바토무슈 야경 투어', cost: 110000, stamina: -22, satisfaction: 34, icon: '🌙', souvenir: '파리 빈티지 포스터' },
+          { id: 'rest', type: '휴식', title: '샹젤리제 노천 카페', cost: 38000, stamina: +28, satisfaction: 14, icon: '☕', souvenir: null }
+        ]
+      }
+    };
+
+    const HOTELS = [
+      { id: 'hostel', name: '게스트하우스 도미토리', cost: 45000, stamina: 30, satisfaction: 2, icon: '🛏️', desc: '저렴하지만 약간 피곤함' },
+      { id: 'business', name: '비즈니스 호텔', cost: 110000, stamina: 55, satisfaction: 6, icon: '🏨', desc: '깔끔하고 무난한 휴식' },
+      { id: 'luxury', name: '5성급 럭셔리 호텔', cost: 260000, stamina: 85, satisfaction: 14, icon: '✨', desc: '최고급 침구와 조식 포함' }
+    ];
+
+    const RANDOM_EVENTS = [
+      { title: '숨은 로컬 맛집 발견!', desc: '현지인이 추천해준 골목 식당에서 뜻밖의 감동을 느꼈습니다.', money: 0, stamina: +5, satisfaction: +8, positive: true },
+      { title: '갑작스러운 소나기', desc: '예보에 없던 비가 내려 우산을 급하게 샀습니다.', money: -12000, stamina: -6, satisfaction: -3, positive: false },
+      { title: '거리의 버스킹 공연', desc: '광장에서 열린 멋진 공연을 감상하며 여행의 낭만을 만끽했습니다.', money: 0, stamina: 0, satisfaction: +10, positive: true },
+      { title: '대중교통 지연', desc: '열차가 연착되어 역에서 한참을 기다렸습니다.', money: 0, stamina: -10, satisfaction: -5, positive: false },
+      { title: '면세/할인 쿠폰 당첨', desc: '관광 안내소에서 여행자 할인 바우처를 받았습니다.', money: +25000, stamina: 0, satisfaction: +4, positive: true }
+    ];
+
+    // ==========================================
+    // 2. 게임 상태 (State)
+    // ==========================================
+    let state = {
+      screen: 'booking', // 'booking' | 'playing' | 'hotel' | 'move' | 'summary'
+      selectedCityId: 'tokyo',
+      selectedDays: 5,
+
+      // 진행 중 상태
+      currentCityId: null,
+      visitedCities: [],
+      day: 1,
+      totalDays: 5,
+      timeIndex: 0, // 0: 오전, 1: 오후, 2: 저녁
+      money: INITIAL_MONEY,
+      stamina: 100,
+      satisfaction: 0,
+      souvenirs: [],
+      logs: [],
+      lastFeedback: null,
+      endReason: null // 'completed' | 'exhausted' | 'early'
+    };
+
+    // ==========================================
+    // 3. 유틸리티 함수
+    // ==========================================
+    const formatMoney = (amount) => '₩' + amount.toLocaleString('ko-KR');
+    const clamp = (val, min, max) => Math.max(min, Math.min(max, val));
+
+    function getGrade(satisfaction, visitedCount, moneyLeft) {
+      const score = satisfaction + (visitedCount * 15) + Math.floor(moneyLeft / 200000);
+      if (score >= 220) return { grade: 'S', title: '전설의 프로 여행러', color: 'text-amber-500', bg: 'bg-amber-50 border-amber-200' };
+      if (score >= 160) return { grade: 'A', title: '여유로운 세계 탐험가', color: 'text-indigo-600', bg: 'bg-indigo-50 border-indigo-200' };
+      if (score >= 100) return { grade: 'B', title: '알찬 자유 여행자', color: 'text-emerald-600', bg: 'bg-emerald-50 border-emerald-200' };
+      if (score >= 50)  return { grade: 'C', title: '좌충우돌 초보 여행객', color: 'text-sky-600', bg: 'bg-sky-50 border-sky-200' };
+      return { grade: 'D', title: '집이 최고인 방구석 여행자', color: 'text-slate-500', bg: 'bg-slate-100 border-slate-200' };
+    }
+
+    // ==========================================
+    // 4. 게임 액션 로직
+    // ==========================================
+    function selectBookingCity(cityId) {
+      state.selectedCityId = cityId;
+      render();
+    }
+
+    function selectBookingDays(days) {
+      state.selectedDays = days;
+      render();
+    }
+
+    function startTrip() {
+      const city = CITIES[state.selectedCityId];
+      if (INITIAL_MONEY < city.flightCost) return;
+
+      state.screen = 'playing';
+      state.currentCityId = city.id;
+      state.visitedCities = [city.id];
+      state.day = 1;
+      state.totalDays = state.selectedDays;
+      state.timeIndex = 0;
+      state.money = INITIAL_MONEY - city.flightCost;
+      state.stamina = 100;
+      state.satisfaction = 10; // 출발 설렘 보너스
+      state.souvenirs = [];
+      state.endReason = null;
+      state.logs = [
+        `✈️ 인천(ICN) → ${city.name}(${city.code}) 항공권 발권 완료 (${state.totalDays}일 일정)`
+      ];
+      state.lastFeedback = {
+        type: 'info',
+        title: `${city.flag} ${city.name}에 도착했습니다!`,
+        desc: `${state.totalDays}일간의 알찬 여행을 시작해보세요. 경비와 체력을 잘 관리하는 것이 핵심입니다.`
+      };
+      render();
+    }
+
+    function performActivity(activityId) {
+      const city = CITIES[state.currentCityId];
+      const act = city.activities.find(a => a.id === activityId);
+      if (!act) return;
+
+      if (state.money < act.cost) {
+        state.lastFeedback = {
+          type: 'warn',
+          title: '경비가 부족합니다!',
+          desc: `'${act.title}'에는 ${formatMoney(act.cost)}이 필요합니다. 저렴한 활동을 선택하거나 귀국을 고려하세요.`
+        };
+        render();
+        return;
+      }
+
+      // 기본 비용 및 스탯 적용
+      state.money -= act.cost;
+      state.stamina = clamp(state.stamina + act.stamina, 0, 100);
+      state.satisfaction = Math.max(0, state.satisfaction + act.satisfaction);
+
+      let extraMsg = '';
+      if (act.souvenir && !state.souvenirs.includes(act.souvenir)) {
+        state.souvenirs.push(act.souvenir);
+        extraMsg += ` 🎁 기념품 [${act.souvenir}] 획득!`;
+      }
+
+      // 25% 확률로 돌발 이벤트 발생
+      let eventMsg = null;
+      if (Math.random() < 0.25) {
+        const ev = RANDOM_EVENTS[Math.floor(Math.random() * RANDOM_EVENTS.length)];
+        state.money = Math.max(0, state.money + ev.money);
+        state.stamina = clamp(state.stamina + ev.stamina, 0, 100);
+        state.satisfaction = Math.max(0, state.satisfaction + ev.satisfaction);
+        eventMsg = ev;
+      }
+
+      const timeLabel = TIME_SLOTS[state.timeIndex];
+      state.logs.unshift(`Day ${state.day} ${timeLabel} · ${act.icon} ${act.title} (${formatMoney(-act.cost)})`);
+
+      state.lastFeedback = {
+        type: eventMsg ? (eventMsg.positive ? 'good' : 'warn') : 'normal',
+        title: `${act.icon} ${act.title} 완료!`,
+        desc: `만족도 +${act.satisfaction}, 체력 ${act.stamina > 0 ? '+' : ''}${act.stamina}.${extraMsg}`,
+        event: eventMsg
+      };
+
+      // 체력 0 체크 (탈진 -> 강제 조기 귀국)
+      if (state.stamina <= 0) {
+        state.endReason = 'exhausted';
+        state.screen = 'summary';
+        render();
+        return;
+      }
+
+      // 시간 진행
+      advanceTime();
+    }
+
+    function advanceTime() {
+      if (state.timeIndex < 2) {
+        state.timeIndex += 1;
+        render();
+      } else {
+        // 저녁 끝 -> 마지막 날이면 바로 귀국, 아니면 숙소 선택
+        if (state.day >= state.totalDays) {
+          state.endReason = 'completed';
+          state.screen = 'summary';
+        } else {
+          state.screen = 'hotel';
+        }
+        render();
+      }
+    }
+
+    function selectHotel(hotelId) {
+      const hotel = HOTELS.find(h => h.id === hotelId);
+      if (!hotel) return;
+
+      if (state.money < hotel.cost) {
+        // 돈이 부족하면 무료 공항/벤치 노숙 처리
+        state.stamina = clamp(state.stamina + 10, 0, 100);
+        state.satisfaction = Math.max(0, state.satisfaction - 10);
+        state.logs.unshift(`Day ${state.day} 밤 · 숙박비 부족으로 공항 벤치에서 쪽잠을 잤습니다...`);
+        state.lastFeedback = {
+          type: 'warn',
+          title: '숙박비가 부족했습니다',
+          desc: '간신히 눈만 붙이고 다음 날을 맞이했습니다. (체력 +10, 만족도 -10)'
+        };
+      } else {
+        state.money -= hotel.cost;
+        state.stamina = clamp(state.stamina + hotel.stamina, 0, 100);
+        state.satisfaction += hotel.satisfaction;
+        state.logs.unshift(`Day ${state.day} 밤 · ${hotel.icon} ${hotel.name} 숙박 (${formatMoney(-hotel.cost)})`);
+        state.lastFeedback = {
+          type: 'good',
+          title: `Day ${state.day + 1} 아침이 밝았습니다!`,
+          desc: `${hotel.name}에서 푹 쉬었습니다. (체력 +${hotel.stamina}, 만족도 +${hotel.satisfaction})`
+        };
+      }
+
+      state.day += 1;
+      state.timeIndex = 0;
+      state.screen = 'playing';
+      render();
+    }
+
+    function openMoveModal() {
+      state.screen = 'move';
+      render();
+    }
+
+    function moveCity(targetCityId) {
+      const target = CITIES[targetCityId];
+      if (!target || target.id === state.currentCityId) return;
+
+      const moveCost = Math.round(target.flightCost * 0.7); // 현지 이동 항공권
+      if (state.money < moveCost) {
+        alert(`이동 경비가 부족합니다. (${formatMoney(moveCost)} 필요)`);
+        return;
+      }
+
+      state.money -= moveCost;
+      state.stamina = clamp(state.stamina - 15, 1, 100);
+      state.currentCityId = target.id;
+      if (!state.visitedCities.includes(target.id)) {
+        state.visitedCities.push(target.id);
+        state.satisfaction += 15; // 새로운 도시 방문 보너스
+      }
+      state.logs.unshift(`Day ${state.day} · ✈️ ${target.name}(${target.code})로 도시 이동 (${formatMoney(-moveCost)})`);
+      state.lastFeedback = {
+        type: 'info',
+        title: `${target.flag} ${target.name}에 도착했습니다!`,
+        desc: `새로운 도시에서의 여행이 시작됩니다. (체력 -15)`
+      };
+      state.screen = 'playing';
+      advanceTime();
+    }
+
+    function returnHomeEarly() {
+      if (confirm('남은 일정을 포기하고 지금 바로 귀국하시겠습니까?')) {
+        state.endReason = 'early';
+        state.screen = 'summary';
+        render();
+      }
+    }
+
+    function resetGame() {
+      state.screen = 'booking';
+      render();
+    }
+
+    // ==========================================
+    // 5. 화면 렌더링 (Views)
+    // ==========================================
+    function renderBookingScreen() {
+      const selectedCity = CITIES[state.selectedCityId];
+      const remainingAfterFlight = INITIAL_MONEY - selectedCity.flightCost;
+      const dayOptions = [3, 5, 7, 10];
+
+      return `
+        <div class="flex-1 flex flex-col p-5 fade-in">
+          <!-- 상단 로고 -->
+          <div class="flex items-center justify-between mb-5">
+            <div>
+              <span class="text-xs font-bold tracking-widest text-indigo-600 uppercase">Real Travel Sim</span>
+              <h1 class="text-2xl font-black text-slate-900 tracking-tight">TRAVELLER <span class="text-xs font-semibold bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full align-middle">v1</span></h1>
+            </div>
+            <div class="text-right">
+              <div class="text-[11px] text-slate-400 font-medium">보유 여행 자금</div>
+              <div class="text-sm font-bold text-slate-800">${formatMoney(INITIAL_MONEY)}</div>
+            </div>
+          </div>
+
+          <!-- 항공권 미리보기 카드 -->
+          <div class="relative bg-gradient-to-br ${selectedCity.gradient} text-white rounded-2xl p-5 shadow-lg mb-5 overflow-hidden">
+            <div class="flex justify-between items-center text-xs opacity-90 mb-3">
+              <span class="font-semibold tracking-wider">BOARDING PASS</span>
+              <span class="bg-white/20 px-2 py-0.5 rounded-full font-bold">${state.selectedDays}일 일정</span>
+            </div>
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <div class="text-3xl font-black tracking-tight">ICN</div>
+                <div class="text-xs opacity-85">서울 / 인천</div>
+              </div>
+              <div class="flex-1 flex flex-col items-center px-3">
+                <div class="text-lg">✈️</div>
+                <div class="w-full border-t border-dashed border-white/50 my-1"></div>
+                <div class="text-[11px] opacity-90 font-medium">${formatMoney(selectedCity.flightCost)}</div>
+              </div>
+              <div class="text-right">
+                <div class="text-3xl font-black tracking-tight">${selectedCity.code}</div>
+                <div class="text-xs opacity-85">${selectedCity.flag} ${selectedCity.name}</div>
+              </div>
+            </div>
+            <div class="text-xs bg-black/15 rounded-xl px-3 py-2 backdrop-blur-sm">
+              ${selectedCity.desc}
+            </div>
+          </div>
+
+          <!-- 1. 목적지 선택 -->
+          <div class="mb-5">
+            <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">1. 첫 여행지 선택</label>
+            <div class="grid grid-cols-2 gap-2.5">
+              ${Object.values(CITIES).map(city => {
+                const isSelected = city.id === state.selectedCityId;
+                return `
+                  <button onclick="selectBookingCity('${city.id}')"
+                    class="text-left p-3 rounded-xl border-2 transition-all ${isSelected ? 'border-indigo-600 bg-indigo-50/70 shadow-sm' : 'border-slate-200 bg-white hover:border-slate-300'}">
+                    <div class="flex items-center justify-between mb-1">
+                      <span class="font-bold text-sm text-slate-900">${city.flag} ${city.name}</span>
+                      <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${city.code}</span>
+                    </div>
+                    <div class="text-xs font-semibold text-indigo-600">${formatMoney(city.flightCost)}</div>
+                    <div class="text-[11px] text-slate-400 mt-0.5">물가: ${city.priceLevel}</div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- 2. 여행 기간 선택 -->
+          <div class="mb-6">
+            <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">2. 여행 기간 선택 (항공권 왕복)</label>
+            <div class="grid grid-cols-4 gap-2">
+              ${dayOptions.map(days => {
+                const isSelected = days === state.selectedDays;
+                return `
+                  <button onclick="selectBookingDays(${days})"
+                    class="py-3 rounded-xl border-2 font-bold text-sm transition-all ${isSelected ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'}">
+                    ${days}일
+                  </button>
+                `;
+              }).join('')}
+            </div>
+            <p class="text-[11px] text-slate-500 mt-2">
+              * 티켓 구매 후 남은 현지 경비: <strong class="text-slate-800">${formatMoney(remainingAfterFlight)}</strong> (하루 평균 약 ${formatMoney(Math.floor(remainingAfterFlight / state.selectedDays))})
+            </p>
+          </div>
+
+          <!-- 출발 버튼 -->
+          <div class="mt-auto">
+            <button onclick="startTrip()"
+              class="w-full py-4 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-bold text-base shadow-lg transition-all flex items-center justify-center gap-2">
+              <span>✈️ 항공권 발권하고 출발하기</span>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPlayingScreen() {
+      const city = CITIES[state.currentCityId];
+      const timeLabel = TIME_SLOTS[state.timeIndex];
+      const staminaColor = state.stamina > 50 ? 'bg-emerald-500' : state.stamina > 25 ? 'bg-amber-500' : 'bg-rose-500';
+
+      return `
+        <div class="flex-1 flex flex-col fade-in">
+          <!-- 상단 상태바 (고정) -->
+          <div class="bg-white border-b border-slate-200 px-4 pt-4 pb-3 sticky top-0 z-10">
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center gap-2">
+                <span class="text-xl">${city.flag}</span>
+                <div>
+                  <div class="font-black text-slate-900 text-base leading-tight">${city.name} <span class="text-xs font-medium text-slate-400">${city.code}</span></div>
+                  <div class="text-xs font-bold text-indigo-600">Day ${state.day} / ${state.totalDays} · ${timeLabel}</div>
+                </div>
+              </div>
+              <div class="flex gap-1.5">
+                <button onclick="openMoveModal()" class="text-xs font-bold px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">✈️ 이동</button>
+                <button onclick="returnHomeEarly()" class="text-xs font-bold px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600">귀국</button>
+              </div>
+            </div>
+
+            <!-- 3대 핵심 자원 -->
+            <div class="grid grid-cols-3 gap-2">
+              <div class="bg-slate-50 rounded-xl p-2 border border-slate-100">
+                <div class="text-[10px] text-slate-400 font-bold">남은 경비</div>
+                <div class="text-xs font-black text-slate-800 truncate">${formatMoney(state.money)}</div>
+              </div>
+              <div class="bg-slate-50 rounded-xl p-2 border border-slate-100">
+                <div class="flex justify-between text-[10px] font-bold mb-1">
+                  <span class="text-slate-400">체력</span>
+                  <span class="text-slate-700">${state.stamina}%</span>
+                </div>
+                <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                  <div class="h-full ${staminaColor} transition-all duration-300" style="width: ${state.stamina}%"></div>
+                </div>
+              </div>
+              <div class="bg-slate-50 rounded-xl p-2 border border-slate-100">
+                <div class="text-[10px] text-slate-400 font-bold">만족도</div>
+                <div class="text-xs font-black text-amber-500">⭐ ${state.satisfaction}</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 메인 컨텐츠 -->
+          <div class="p-4 flex-1 flex flex-col gap-4">
+            <!-- 피드백 / 이벤트 카드 -->
+            ${state.lastFeedback ? `
+              <div class="rounded-2xl p-3.5 border text-xs ${
+                state.lastFeedback.type === 'warn' ? 'bg-rose-50 border-rose-200 text-rose-900' :
+                state.lastFeedback.type === 'good' ? 'bg-emerald-50 border-emerald-200 text-emerald-900' :
+                'bg-indigo-50 border-indigo-200 text-indigo-900'
+              }">
+                <div class="font-bold text-sm mb-0.5">${state.lastFeedback.title}</div>
+                <div class="opacity-85 leading-relaxed">${state.lastFeedback.desc}</div>
+                ${state.lastFeedback.event ? `
+                  <div class="mt-2 pt-2 border-t border-black/10">
+                    <span class="font-bold">⚡ 돌발 이벤트: ${state.lastFeedback.event.title}</span>
+                    <p class="mt-0.5 opacity-85">${state.lastFeedback.event.desc}</p>
+                  </div>
+                ` : ''}
+              </div>
+            ` : ''}
+
+            <!-- 행동 선택 리스트 -->
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <h2 class="text-xs font-bold text-slate-500 uppercase tracking-wider">${timeLabel} 일정 선택</h2>
+                <span class="text-[11px] text-slate-400">행동 1회 = 시간 1칸 소모</span>
+              </div>
+              <div class="flex flex-col gap-2.5">
+                ${city.activities.map(act => {
+                  const canAfford = state.money >= act.cost;
+                  return `
+                    <button onclick="performActivity('${act.id}')"
+                      class="w-full text-left bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm hover:border-indigo-400 active:scale-[0.99] transition-all flex items-center gap-3.5 ${!canAfford ? 'opacity-50' : ''}">
+                      <div class="w-11 h-11 rounded-xl bg-slate-100 flex items-center justify-center text-2xl shrink-0">
+                        ${act.icon}
+                      </div>
+                      <div class="flex-1 min-w-0">
+                        <div class="flex items-center gap-1.5 mb-0.5">
+                          <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-600">${act.type}</span>
+                          <span class="font-bold text-sm text-slate-900 truncate">${act.title}</span>
+                        </div>
+                        <div class="flex items-center gap-2.5 text-[11px] font-medium text-slate-500">
+                          <span class="${canAfford ? 'text-slate-700 font-bold' : 'text-rose-600 font-bold'}">${formatMoney(act.cost)}</span>
+                          <span class="${act.stamina >= 0 ? 'text-emerald-600' : 'text-rose-500'}">⚡${act.stamina > 0 ? '+' : ''}${act.stamina}</span>
+                          <span class="text-amber-500">⭐+${act.satisfaction}</span>
+                        </div>
+                      </div>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <!-- 최근 여행 기록 -->
+            <div class="mt-auto pt-2">
+              <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">최근 여행 로그</div>
+              <div class="bg-white rounded-xl border border-slate-200 p-3 space-y-1.5 max-h-28 overflow-y-auto text-[11px] text-slate-600">
+                ${state.logs.slice(0, 6).map(log => `<div class="truncate">• ${log}</div>`).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderHotelScreen() {
+      const city = CITIES[state.currentCityId];
+      return `
+        <div class="flex-1 flex flex-col p-5 fade-in justify-center">
+          <div class="text-center mb-6">
+            <div class="text-4xl mb-2">🌙</div>
+            <div class="text-xs font-bold text-indigo-600 uppercase tracking-widest">Day ${state.day} 마무리</div>
+            <h2 class="text-xl font-black text-slate-900 mt-1">${city.name}의 밤, 어디서 묵을까요?</h2>
+            <p class="text-xs text-slate-500 mt-1">현재 경비: <strong class="text-slate-800">${formatMoney(state.money)}</strong> · 현재 체력: <strong class="text-slate-800">${state.stamina}%</strong></p>
+          </div>
+
+          <div class="space-y-3 mb-6">
+            ${HOTELS.map(h => {
+              const canAfford = state.money >= h.cost;
+              return `
+                <button onclick="selectHotel('${h.id}')"
+                  class="w-full text-left bg-white p-4 rounded-2xl border-2 border-slate-200 hover:border-indigo-500 active:scale-[0.99] transition-all flex items-center gap-3.5">
+                  <div class="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center text-2xl shrink-0">${h.icon}</div>
+                  <div class="flex-1">
+                    <div class="font-bold text-sm text-slate-900">${h.name}</div>
+                    <div class="text-[11px] text-slate-500 mb-1">${h.desc}</div>
+                    <div class="flex gap-3 text-xs font-bold">
+                      <span class="${canAfford ? 'text-slate-800' : 'text-rose-500'}">${formatMoney(h.cost)}</span>
+                      <span class="text-emerald-600">⚡+${h.stamina}</span>
+                      <span class="text-amber-500">⭐+${h.satisfaction}</span>
+                    </div>
+                  </div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+          <p class="text-center text-[11px] text-slate-400">* 숙박비가 부족한 숙소를 고르면 공항 벤치에서 쪽잠을 자게 됩니다.</p>
+        </div>
+      `;
+    }
+
+    function renderMoveScreen() {
+      const current = CITIES[state.currentCityId];
+      return `
+        <div class="flex-1 flex flex-col p-5 fade-in">
+          <div class="flex items-center justify-between mb-5">
+            <div>
+              <div class="text-xs font-bold text-indigo-600">CITY TRANSFER</div>
+              <h2 class="text-xl font-black text-slate-900">다른 도시로 이동</h2>
+            </div>
+            <button onclick="state.screen='playing'; render();" class="px-3 py-1.5 rounded-lg bg-slate-200 text-xs font-bold text-slate-700">닫기</button>
+          </div>
+          <p class="text-xs text-slate-500 mb-4">현재 위치: <strong>${current.flag} ${current.name}</strong> · 이동 시 시간 1칸과 체력 15가 소모됩니다.</p>
+
+          <div class="space-y-3">
+            ${Object.values(CITIES).filter(c => c.id !== current.id).map(city => {
+              const moveCost = Math.round(city.flightCost * 0.7);
+              const canAfford = state.money >= moveCost;
+              return `
+                <button onclick="moveCity('${city.id}')"
+                  class="w-full text-left bg-white p-4 rounded-2xl border border-slate-200 hover:border-indigo-500 flex items-center justify-between ${!canAfford ? 'opacity-50' : ''}">
+                  <div>
+                    <div class="font-bold text-base text-slate-900">${city.flag} ${city.name} <span class="text-xs text-slate-400">${city.code}</span></div>
+                    <div class="text-xs text-slate-500 mt-0.5">물가: ${city.priceLevel}</div>
+                  </div>
+                  <div class="text-right">
+                    <div class="text-sm font-black ${canAfford ? 'text-indigo-600' : 'text-rose-500'}">${formatMoney(moveCost)}</div>
+                    <div class="text-[10px] text-slate-400">항공권</div>
+                  </div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSummaryScreen() {
+      const result = getGrade(state.satisfaction, state.visitedCities.length, state.money);
+      const reasonText =
+        state.endReason === 'exhausted' ? '체력이 바닥나 조기 귀국했습니다.' :
+        state.endReason === 'early' ? '일정을 일찍 마무리하고 귀국했습니다.' :
+        `${state.totalDays}일간의 여행을 무사히 마쳤습니다!`;
+
+      return `
+        <div class="flex-1 flex flex-col p-5 fade-in">
+          <div class="text-center mt-2 mb-5">
+            <span class="text-xs font-bold tracking-widest text-indigo-600 uppercase">Travel Report</span>
+            <h1 class="text-2xl font-black text-slate-900 mt-1">귀국 정산 리포트</h1>
+            <p class="text-xs text-slate-500 mt-1">${reasonText}</p>
+          </div>
+
+          <!-- 등급 카드 -->
+          <div class="rounded-2xl border-2 ${result.bg} p-5 text-center mb-5">
+            <div class="text-xs font-bold text-slate-500 mb-1">최종 여행 등급</div>
+            <div class="text-5xl font-black ${result.color} mb-1">${result.grade}</div>
+            <div class="font-bold text-slate-800 text-sm">${result.title}</div>
+          </div>
+
+          <!-- 상세 지표 -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 mb-5 text-sm">
+            <div class="flex justify-between">
+              <span class="text-slate-500">총 만족도</span>
+              <span class="font-black text-amber-500">⭐ ${state.satisfaction}</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-500">남은 경비</span>
+              <span class="font-bold text-slate-800">${formatMoney(state.money)}</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-500">방문한 도시 (${state.visitedCities.length})</span>
+              <span class="font-bold text-slate-800">${state.visitedCities.map(id => CITIES[id].flag + ' ' + CITIES[id].name).join(', ')}</span>
+            </div>
+            <div class="pt-2 border-t border-slate-100">
+              <div class="text-xs text-slate-400 font-bold mb-1.5">수집한 기념품 (${state.souvenirs.length})</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${state.souvenirs.length > 0
+                  ? state.souvenirs.map(s => `<span class="text-xs bg-indigo-50 text-indigo-700 font-medium px-2.5 py-1 rounded-full">🎁 ${s}</span>`).join('')
+                  : '<span class="text-xs text-slate-400">수집한 기념품이 없습니다.</span>'}
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-auto">
+            <button onclick="resetGame()"
+              class="w-full py-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-base shadow-lg">
+              ✈️ 새로운 여행 떠나기
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function render() {
+      const app = document.getElementById('app');
+      if (state.screen === 'booking') app.innerHTML = renderBookingScreen();
+      else if (state.screen === 'playing') app.innerHTML = renderPlayingScreen();
+      else if (state.screen === 'hotel') app.innerHTML = renderHotelScreen();
+      else if (state.screen === 'move') app.innerHTML = renderMoveScreen();
+      else if (state.screen === 'summary') app.innerHTML = renderSummaryScreen();
+    }
+
+    // 초기 실행
+    render();
+  </script>
+</body>
+</html>
