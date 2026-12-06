@@ -6,3 +6,9 @@
 수정 작업을 시작하면 가장 최신 버전에서 minor version을 올리면서 중간 작업을 하다가 작업을 마무리할 때 major version을 올려줘,
 
 이전 작업들과 오늘 작업한 내용 들 모두 포함해서 SUMMARY-v{version}.md 에 요약해줘
+
+
+
+vnc.ini
+passwd=A3123822764CE0E697
+passwd2=73E4A40058F0AF392B
